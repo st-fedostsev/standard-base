@@ -10,24 +10,25 @@ import { EmptyState } from '@/components/EmptyState';
 import { MassActionsPanel } from '@/components/MassActionsPanel';
 import { useToast } from '@/components/Toast';
 import { TruncatedText } from '@/components/TruncatedText';
-import type { ModerationAction, PendingUser } from '@/utils/types/moderation';
-import { ROLE_LABELS } from '@/utils/types/roles';
-import CancelOutlined from '@mui/icons-material/CancelOutlined';
+import { api } from '@/utils/api';
+import type { AdminUser } from '@/utils/types/moderation';
+import { ROLE_LABELS, ROLES } from '@/utils/types/roles';
 import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined';
 import PersonAddAltOutlined from '@mui/icons-material/PersonAddAltOutlined';
-import { Avatar, Chip, Stack, Typography } from '@mui/material';
+import { Avatar, Button, Chip, Stack, Typography } from '@mui/material';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-function getUserName(user: PendingUser): string {
+function getUserName(user: AdminUser): string {
   return [user.firstName, user.lastName, user.patronymic]
     .filter(Boolean)
     .join(' ');
 }
 
-function getUserInitials(user: PendingUser): string {
+function getUserInitials(user: AdminUser): string {
   return `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase();
 }
 
-const USER_COLUMNS: Column<PendingUser>[] = [
+const USER_COLUMNS: Column<AdminUser>[] = [
   {
     key: 'user',
     title: 'Пользователь',
@@ -75,18 +76,60 @@ const USER_COLUMNS: Column<PendingUser>[] = [
   },
 ];
 
-type ModerationUsersTabProps = {
-  users: PendingUser[];
-  onRemove: (ids: string[]) => void;
-};
-
-export function ModerationUsersTab({
-  users,
-  onRemove,
-}: ModerationUsersTabProps) {
+export function ModerationUsersTab() {
   const { showToast } = useToast();
+  const queryClient = useQueryClient();
   const [selection, setSelection] =
     useState<TableSelection>(createEmptySelection);
+
+  const usersQuery = useQuery({
+    queryKey: ['moderation-users'],
+    queryFn: ({ signal }) =>
+      api.Admin.getUsers({ role: null, limit: 100, offset: 0 }, signal),
+  });
+
+  const users = useMemo(
+    () =>
+      (usersQuery.data ?? []).filter(
+        (user) =>
+          user.emailVerified &&
+          (user.role === ROLES.Guest || user.role === ROLES.AuthGuest)
+      ),
+    [usersQuery.data]
+  );
+
+  const approveMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      await Promise.all(
+        ids.map((id) => api.Admin.updateUser({ id, role: ROLES.Author }))
+      );
+    },
+    onSuccess: async (_result, ids) => {
+      const names = users
+        .filter((user) => ids.includes(user.id))
+        .map(getUserName);
+      const isSingle = names.length === 1;
+      const message = isSingle
+        ? `Пользователь ${names[0]} принят`
+        : `Принято пользователей: ${names.length}`;
+
+      setSelection(createEmptySelection());
+      await queryClient.invalidateQueries({ queryKey: ['moderation-users'] });
+      await queryClient.invalidateQueries({ queryKey: ['cards'] });
+      showToast({ message, use: 'success' });
+    },
+    onError: () => {
+      showToast({ message: 'Не удалось принять пользователя', use: 'error' });
+    },
+  });
+
+  const approve = (ids: string[]) => {
+    if (ids.length === 0 || approveMutation.isPending) {
+      return;
+    }
+
+    approveMutation.mutate(ids);
+  };
 
   const selectedIds = useMemo(
     () =>
@@ -96,38 +139,21 @@ export function ModerationUsersTab({
     [selection, users]
   );
 
-  const moderate = (ids: string[], action: ModerationAction) => {
-    if (ids.length === 0) {
-      return;
-    }
-
-    const names = users
-      .filter((user) => ids.includes(user.id))
-      .map(getUserName);
-    const isSingle = names.length === 1;
-    const message =
-      action === 'approve'
-        ? isSingle
-          ? `Пользователь ${names[0]} принят`
-          : `Принято пользователей: ${names.length}`
-        : isSingle
-          ? `Заявка ${names[0]} отклонена`
-          : `Отклонено заявок: ${names.length}`;
-
-    onRemove(ids);
-    setSelection(createEmptySelection());
-    showToast({
-      message,
-      use: action === 'approve' ? 'success' : 'warning',
-    });
-  };
-
   return (
-    <DataTable<PendingUser>
+    <DataTable<AdminUser>
       toolbarStart={
-        <Typography variant='subtitle1' sx={{ fontWeight: 600, fontSize: 18 }}>
-          Ожидают согласования: {users.length}
-        </Typography>
+        usersQuery.isError ? (
+          <Button size='small' onClick={() => void usersQuery.refetch()}>
+            Повторить
+          </Button>
+        ) : (
+          <Typography
+            variant='subtitle1'
+            sx={{ fontWeight: 600, fontSize: 18 }}
+          >
+            Ожидают согласования: {users.length}
+          </Typography>
+        )
       }
       columns={USER_COLUMNS}
       rows={users}
@@ -136,6 +162,10 @@ export function ModerationUsersTab({
       showViewSwitcher={false}
       selection={selection}
       onSelectionChange={setSelection}
+      isLoading={usersQuery.isPending}
+      errorText={
+        usersQuery.isError ? 'Не удалось загрузить пользователей' : undefined
+      }
       massActionsPanel={({ count, selectAll, clear }) => (
         <MassActionsPanel
           count={count}
@@ -146,14 +176,8 @@ export function ModerationUsersTab({
               id: 'approve-users',
               label: 'Принять',
               icon: CheckCircleOutlined,
-              onClick: () => moderate(selectedIds, 'approve'),
-            },
-            {
-              id: 'reject-users',
-              label: 'Отклонить',
-              icon: CancelOutlined,
-              danger: true,
-              onClick: () => moderate(selectedIds, 'reject'),
+              disabled: approveMutation.isPending,
+              onClick: () => approve(selectedIds),
             },
           ]}
         />
@@ -163,14 +187,8 @@ export function ModerationUsersTab({
           id: 'approve-user',
           label: 'Принять',
           icon: CheckCircleOutlined,
-          onClick: () => moderate([user.id], 'approve'),
-        },
-        {
-          id: 'reject-user',
-          label: 'Отклонить',
-          icon: CancelOutlined,
-          danger: true,
-          onClick: () => moderate([user.id], 'reject'),
+          disabled: approveMutation.isPending,
+          onClick: () => approve([user.id]),
         },
       ]}
       empty={

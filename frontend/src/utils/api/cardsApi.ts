@@ -37,9 +37,12 @@ export class CardsApi {
   };
 
   getCategories = async (signal?: AbortSignal): Promise<CardCategory[]> => {
-    const { data } = await this.http.get<CardCategory[]>('/cards/categories', {
-      signal,
-    });
+    // BSP-66: категории теперь отдаются POST-ручкой с пагинацией.
+    const { data } = await this.http.post<CardCategory[]>(
+      '/cards/categories',
+      { limit: 100, offset: 0 },
+      { signal }
+    );
 
     return data;
   };
