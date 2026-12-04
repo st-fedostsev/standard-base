@@ -38,7 +38,6 @@ router = APIRouter(
     }
 )
 
-# TODO: use it
 def try_get_user_if_admin(session: Session, credentials: JwtAuthorizationCredentials) -> None | User:
     if not credentials:
         return None
@@ -210,6 +209,36 @@ async def update_user(
     return Message(msg='Данные сохранены')
 
 @router.post(
+    '/update_users',
+    summary='Обновить несколько пользователей'
+)
+async def update_users(
+    response: Response, 
+    update_users_data: UpdateUsersData, 
+    session: Session = Depends(get_session), 
+    credentials: JwtAuthorizationCredentials = Security(access_security)
+):
+    user = try_get_user_if_admin(session, credentials)
+    if not user:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Доступ запрещен')
+
+    update_map = {}
+    for user in update_users_data.update_info:
+        update_map[user.id] = user.role
+
+    q = select(User).where(column('id').in_(update_map.keys()))
+    users = session.exec(q).all()
+
+    for user in users:
+        user.role = update_map[user.id]
+    
+    session.add_all(users)
+    session.commit()
+
+    return Message(msg='Данные сохранены')
+
+@router.post(
     '/delete_user',
     summary='Удалить пользователя'
 )
@@ -231,6 +260,29 @@ async def delete_user(
         return Message(msg='Пользователь не найден')
     
     session.delete(target_user)
+    session.commit()
+
+    return Message(msg='Данные сохранены')
+
+@router.post(
+    '/delete_users',
+    summary='Удалить пользователей'
+)
+async def delete_user(
+    response: Response, 
+    delete_users_data: DeleteUsersData, 
+    session: Session = Depends(get_session), 
+    credentials: JwtAuthorizationCredentials = Security(access_security)
+):
+    user = try_get_user_if_admin(session, credentials)
+    if not user:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Доступ запрещен')
+
+    q = select(User).where(column('id').in_(delete_users_data.ids))
+    target_users = session.exec(q).all()
+
+    session.delete_all(target_users)
     session.commit()
 
     return Message(msg='Данные сохранены')

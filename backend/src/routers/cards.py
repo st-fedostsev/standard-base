@@ -161,8 +161,16 @@ async def get_cards(
             continue
         q = select(User).where(User.id == card.author_id)
         author = session.exec(q).first()
-        if author is None:
-            continue
+        author_info = None
+        if author is not None:
+            author_info = AuthorInfo(**dict(author))
+        else:
+            author_info = AuthorInfo(
+                id=card.author_id,
+                first_name='Неизвестно',
+                last_name='Неизвестно',
+                patronymic='Неизвестно'
+            )
         result.append(CardGetResult(
             id=card.id,
             title=card.title,
@@ -191,7 +199,7 @@ async def get_cards(
             activities=card.activities,
             photo=base64.b64encode(card.photo).decode() if card.photo is not None else None,
             category=CategoryInfo(**dict(category)),
-            author=AuthorInfo(**dict(author)),
+            author=author_info,
             status=card.status,
             visibility=card.visibility,
             created_at=card.created_at

@@ -45,8 +45,14 @@ class UpdateUserData(BaseModel):
     id: uuid.UUID
     role: UserRole
 
+class UpdateUsersData(BaseModel):
+    update_info: list[UpdateUserData]
+
 class DeleteUserData(BaseModel):
     id: uuid.UUID
+
+class DeleteUsersData(BaseModel):
+    ids: list[uuid.UUID]
 
 class UpdateCardData(BaseModel):
     id: uuid.UUID
