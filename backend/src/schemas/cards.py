@@ -44,6 +44,9 @@ class CardGetData(BaseModel):
 class CardExportData(BaseModel):
     id: uuid.UUID
 
+class CardExportMultipleData(BaseModel):
+    ids: list[uuid.UUID]
+
 class CardGetResult(BaseModel):
     id: uuid.UUID
     title: str
