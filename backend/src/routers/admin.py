@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Request, Depends, Security, Response, status, Cookie, UploadFile
-from sqlmodel import Session, select, func
+from sqlmodel import Session, select, func, or_, column
 from database.session import get_session
 from models import User, UserRole, Card, CardCategory, LogEvent
 from notifiers.email_notifier import EmailNotifier, get_email_notifier
@@ -147,6 +147,23 @@ async def get_users(
     q = select(User)
     if get_users_data.role is not None:
         q = q.where(User.role == get_users_data.role)
+    if get_users_data.query is not None:
+        q = q.where(
+            or_(
+                column('first_name').ilike(f'%{get_users_data.query}%'),
+                column('last_name').ilike(f'%{get_users_data.query}%'),
+                column('patronymic').ilike(f'%{get_users_data.query}%'),
+                column('email').ilike(f'%{get_users_data.query}%')
+            )
+        )
+    if get_users_data.created_from is not None:
+        q = q.where(User.created_at >= get_users_data.created_from)
+    if get_users_data.created_to is not None:
+        q = q.where(User.created_at < get_users_data.created_to)
+
+    count = session.exec(
+        select(func.count()).select_from(q.subquery())
+    ).one()
     q = q.offset(get_users_data.offset).limit(get_users_data.limit)
     users = session.exec(q).all()
     
@@ -161,8 +178,9 @@ async def get_users(
             role=q_user.role,
             email_verified=q_user.email_verified,
             avatar=base64.b64encode(q_user.avatar).decode() if q_user.avatar is not None else None,
+            created_at=q_user.created_at
         ))
-    return result
+    return GetUsersResultWithCount(count=count, result=result)
 
 @router.post(
     '/update_user',

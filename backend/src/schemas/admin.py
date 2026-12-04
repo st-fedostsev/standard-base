@@ -19,6 +19,9 @@ class DeleteCategoryData(BaseModel):
     id: uuid.UUID
 
 class GetUsersData(BaseModel):
+    created_from: Optional[datetime.datetime]
+    created_to: Optional[datetime.datetime]
+    query: Optional[str]
     role: Optional[UserRole]
     limit: int
     offset: int
@@ -32,6 +35,11 @@ class GetUsersResult(BaseModel):
     role: UserRole
     email_verified: bool
     avatar: Optional[str]
+    created_at: datetime.datetime
+
+class GetUsersResultWithCount(BaseModel):
+    count: int
+    result: list[GetUsersResult]
 
 class UpdateUserData(BaseModel):
     id: uuid.UUID
