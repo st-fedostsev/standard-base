@@ -141,10 +141,12 @@ async def get_cards(
         q = q.where(Card.created_at < card_get_data.created_to)
     if card_get_data.title is not None:
         q = q.where(column('title').ilike(f'%{card_get_data.title}%'))
-    if card_get_data.status is not None:
-        q = q.where(Card.status == card_get_data.status)
-    if card_get_data.category is not None:
-        q = q.where(Card.category_id == card_get_data.category)
+    if card_get_data.author_ids is not None:
+        q = q.where(column('author_id').in_(card_get_data.author_ids))
+    if card_get_data.statuses is not None:
+        q = q.where(column('status').in_(card_get_data.statuses))
+    if card_get_data.categories is not None:
+        q = q.where(column('category_id').in_(card_get_data.categories))
 
     count = session.exec(
         select(func.count()).select_from(q.subquery())
@@ -243,6 +245,46 @@ async def export(
         media_type='application/vnd.openxmlformats-officedocument.presentationml.presentation',
         headers={
             'Content-Disposition': f"attachment; filename*=UTF-8''{quote(card.title)}.pptx"
+        }
+    )
+
+@router.post(
+    '/export_multiple',
+    summary='Экспортировать несколько карточек'
+)
+async def export(   
+    response: Response,
+    card_export_multiple_data: CardExportMultipleData,
+    session: Session = Depends(get_session), 
+    credentials: JwtAuthorizationCredentials = Security(access_security)
+):
+    if not credentials:
+        response.status_code = status.HTTP_401_UNAUTHORIZED
+        return Message(msg='Не передан JWT токен или JWT токен неверный')
+    user_id = uuid.UUID(credentials['id'])
+    q = select(User).where(User.id == user_id)
+    user = session.exec(q).first()
+    if user is None:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Пользователь не найден')
+
+    q = select(Card).where(column('id').in_(card_export_multiple_data.ids))
+    cards = session.exec(q).all()
+    if cards is None or len(cards) == 0:
+        response.status_code = status.HTTP_404_NOT_FOUND
+        return Message(msg='Карточка не найдена')
+    
+    for card in cards:
+        if (card.visibility == CardVisibility.private) and (user.id != card.author_id) and (user.role != UserRole.admin):
+            response.status_code = status.HTTP_403_FORBIDDEN
+            return Message(msg='Недостаточно прав')
+    
+    result = await Card.merge_to_pptx(cards)
+    return Response(
+        content=result,
+        media_type='application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        headers={
+            'Content-Disposition': f"attachment; filename*=UTF-8''export.pptx"
         }
     )
 
