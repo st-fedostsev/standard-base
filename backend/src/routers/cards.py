@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Request, Depends, Security, Response, status, UploadFile, Form
-from sqlmodel import Session, select, column, or_
+from sqlmodel import Session, select, column, or_, and_, func
 from database.session import get_session
 from models import User, AuthCode, UserRole, Card, CardCategory, CardVisibility
 from notifiers.email_notifier import EmailNotifier, get_email_notifier
@@ -100,10 +100,10 @@ async def create(
     return Message(msg='Данные сохранены')
 
 @router.post(
-    '/get',
+    '/get_cards',
     summary='Получить карточки'
 )
-async def get(
+async def get_cards(
     response: Response,
     card_get_data: CardGetData,
     session: Session = Depends(get_session), 
@@ -111,8 +111,22 @@ async def get(
 ):
     q = select(Card).where(Card.visibility == CardVisibility.public)
     if credentials is not None:
-        q = select(Card).where(or_(Card.visibility == CardVisibility.public, Card.visibility == CardVisibility.protected))
-    
+        user_id = uuid.UUID(credentials['id'])
+        user_q = select(User).where(User.id == user_id)
+        user = session.exec(user_q).first()
+        if user is None:
+            response.status_code = status.HTTP_403_FORBIDDEN
+            return Message(msg='Пользователь не найден')
+
+        if user.role == UserRole.author:
+            q = select(Card).where(or_(Card.visibility == CardVisibility.public, Card.visibility == CardVisibility.protected, and_(Card.visibility == CardVisibility.private, Card.author_id == user.id)))
+        elif user.role == UserRole.admin:
+            q = select(Card)
+        elif user.role == UserRole.auth_guest:
+            q = select(Card).where(or_(Card.visibility == CardVisibility.public, Card.visibility == CardVisibility.protected))
+        else:
+            q = select(Card).where(Card.visibility == CardVisibility.public)
+
     if card_get_data.created_from is not None:
         q = q.where(Card.created_at >= card_get_data.created_from)
     if card_get_data.created_to is not None:
@@ -123,8 +137,15 @@ async def get(
         q = q.where(Card.status == card_get_data.status)
     if card_get_data.category is not None:
         q = q.where(Card.category_id == card_get_data.category)
+
+    count = session.exec(
+        select(func.count()).select_from(q.subquery())
+    ).one()
+
     q = q.offset(card_get_data.offset).limit(card_get_data.limit)
     cards = session.exec(q).all()
+
+    count_q = select(Card)
 
     result = []
     for card in cards:
@@ -170,7 +191,7 @@ async def get(
             created_at=card.created_at
         ))
 
-    return result
+    return CardGetResultWithCount(count=count, result=result)
 
 @router.post(
     '/export',
@@ -249,10 +270,10 @@ async def import_card(
     return CardImportResult(id=card.id)
 
 @router.post(
-    '/categories',
+    '/get_categories',
     summary='Получить категории карточек'
 )
-async def categories(
+async def get_categories(
     response: Response, 
     get_category_data: GetCategoryData, 
     session: Session = Depends(get_session), 
