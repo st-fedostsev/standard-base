@@ -57,6 +57,10 @@ class CardGetResult(BaseModel):
     visibility: CardVisibility
     created_at: datetime.datetime
 
+class CardGetResultWithCount(BaseModel):
+    count: int
+    result: list[CardGetResult]
+
 class CardImportResult(BaseModel):
     id: uuid.UUID
 
