@@ -221,6 +221,41 @@ async def update_user(
     return Message(msg='Данные сохранены')
 
 @router.post(
+    '/delete_user',
+    summary='Удалить пользователя'
+)
+async def delete_user(
+    response: Response, 
+    delete_user_data: DeleteUserData, 
+    session: Session = Depends(get_session), 
+    credentials: JwtAuthorizationCredentials = Security(access_security)
+):
+    if not credentials:
+        response.status_code = status.HTTP_401_UNAUTHORIZED
+        return Message(msg='Не передан JWT токен или JWT токен неверный')
+    
+    user_id = uuid.UUID(credentials['id'])
+    q = select(User).where(User.id == user_id)
+    user = session.exec(q).first()
+    if user is None:
+        return Message(msg='Пользователь не найден')
+
+    if user.role != UserRole.admin:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Доступ запрещен')
+
+    q = select(User).where(User.id == delete_user_data.id)
+    target_user = session.exec(q).first()
+    if target_user is None:
+        response.status_code = status.HTTP_404_NOT_FOUND
+        return Message(msg='Пользователь не найден')
+    
+    session.delete(target_user)
+    session.commit()
+
+    return Message(msg='Данные сохранены')
+
+@router.post(
     '/update_card',
     summary='Обновить карточку'
 )
