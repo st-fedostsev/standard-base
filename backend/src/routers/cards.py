@@ -141,10 +141,12 @@ async def get_cards(
         q = q.where(Card.created_at < card_get_data.created_to)
     if card_get_data.title is not None:
         q = q.where(column('title').ilike(f'%{card_get_data.title}%'))
-    if card_get_data.status is not None:
-        q = q.where(Card.status == card_get_data.status)
-    if card_get_data.category is not None:
-        q = q.where(Card.category_id == card_get_data.category)
+    if card_get_data.author_ids is not None:
+        q = q.where(column('author_id').in_(card_get_data.author_ids))
+    if card_get_data.statuses is not None:
+        q = q.where(column('status').in_(card_get_data.statuses))
+    if card_get_data.categories is not None:
+        q = q.where(column('category_id').in_(card_get_data.categories))
 
     count = session.exec(
         select(func.count()).select_from(q.subquery())

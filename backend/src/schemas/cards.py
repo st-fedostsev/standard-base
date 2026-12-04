@@ -35,8 +35,9 @@ class CardGetData(BaseModel):
     created_from: Optional[datetime.datetime]
     created_to: Optional[datetime.datetime]
     title: Optional[str]
-    status: Optional[CardStatus]
-    category: Optional[uuid.UUID]
+    author_ids: Optional[list[uuid.UUID]]
+    statuses: Optional[list[CardStatus]]
+    categories: Optional[list[uuid.UUID]]
     limit: int
     offset: int
 
