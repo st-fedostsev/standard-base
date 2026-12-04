@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Request, Depends, Security, Response, status, UploadFile, Form
 from sqlmodel import Session, select, column, or_, and_, func
 from database.session import get_session
-from models import User, AuthCode, UserRole, Card, CardCategory, CardVisibility
+from models import User, AuthCode, UserRole, Card, CardCategory, CardVisibility, LogEvent, LogName, LogStatus, LogCategory
 from notifiers.email_notifier import EmailNotifier, get_email_notifier
 from schemas.cards import *
 from schemas.common import Message
@@ -97,6 +97,14 @@ async def create(
     )
     session.add(card)
     session.commit()
+    await LogEvent.create_log_event(
+        session,
+        user.id,
+        LogName.card_created,
+        LogStatus.successful,
+        LogCategory.cards
+    )
+
     return Message(msg='Данные сохранены')
 
 @router.post(
@@ -144,8 +152,6 @@ async def get_cards(
 
     q = q.offset(card_get_data.offset).limit(card_get_data.limit)
     cards = session.exec(q).all()
-
-    count_q = select(Card)
 
     result = []
     for card in cards:

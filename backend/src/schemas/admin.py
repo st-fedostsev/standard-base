@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 from typing import Optional
-from models import UserRole, CardStatus
+from models import UserRole, CardStatus, LogName, LogStatus, LogCategory
 import uuid
 import datetime
 
@@ -45,3 +45,27 @@ class UpdateCardData(BaseModel):
     title: Optional[str]
     category_id: Optional[uuid.UUID]
     status: Optional[CardStatus]
+
+class GetEventLogsData(BaseModel):
+    created_from: Optional[datetime.datetime]
+    created_to: Optional[datetime.datetime]
+    name: Optional[LogName]
+    status: Optional[LogStatus]
+    category: Optional[LogCategory]
+    limit: int
+    offset: int
+
+class EventUserInfo(GetUsersResult):
+    pass
+
+class GetEventLogsResult(BaseModel):
+    id: uuid.UUID
+    user: EventUserInfo
+    name: LogName
+    status: LogStatus
+    category: LogCategory
+    created_at: datetime.datetime
+
+class GetEventLogsResultWithCount(BaseModel):
+    count: int
+    result: list[GetEventLogsResult]
