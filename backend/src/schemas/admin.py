@@ -37,6 +37,9 @@ class UpdateUserData(BaseModel):
     id: uuid.UUID
     role: UserRole
 
+class DeleteUserData(BaseModel):
+    id: uuid.UUID
+
 class UpdateCardData(BaseModel):
     id: uuid.UUID
     title: Optional[str]
