@@ -1,0 +1,387 @@
+from fastapi import APIRouter, Request, Depends, Security, Response, status, Cookie, UploadFile
+from sqlmodel import Session, select, func, or_, column
+from database.session import get_session
+from models import User, UserRole, Card, CardCategory, LogEvent
+from notifiers.email_notifier import EmailNotifier, get_email_notifier
+from schemas.admin import *
+from schemas.common import Message
+from auth.auth_handler import access_security, refresh_security
+from fastapi_jwt import JwtAuthorizationCredentials
+from datetime import timedelta
+from decouple import config
+import uuid
+import pyotp
+import asyncio
+from datetime import datetime, timezone, timedelta
+import base64
+
+
+router = APIRouter(
+    prefix='/admin',
+    tags=['admin'],
+    responses={
+        '200': {
+            'model': Message,
+            'description': 'Операция завершена успешно'
+        },
+        '400': {
+            'model': Message,
+            'description': 'Неверный запрос'
+        },
+        '401': {
+            'model': Message,
+            'description': 'Запрос не авториован(неправильно передан/не передан JWT токен)'
+        },
+        '422': {
+            'description': 'JSON передан неправильно, см. ответ сервера'
+        }
+    }
+)
+
+def try_get_user_if_admin(session: Session, credentials: JwtAuthorizationCredentials) -> None | User:
+    if not credentials:
+        return None
+    
+    user_id = uuid.UUID(credentials['id'])
+    q = select(User).where(User.id == user_id)
+    user = session.exec(q).first()
+    if user is None:
+        return None
+
+    if user.role != UserRole.admin:
+        return None
+    
+    return user
+
+@router.post(
+    '/create_category',
+    summary='Создать категорию'
+)
+async def create_category(
+    response: Response, 
+    create_category_data: CreateCategoryData, 
+    session: Session = Depends(get_session), 
+    credentials: JwtAuthorizationCredentials = Security(access_security)
+):
+    user = try_get_user_if_admin(session, credentials)
+    if not user:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Доступ запрещен')
+
+    category = CardCategory(name=create_category_data.name)
+    session.add(category)
+    session.commit()
+
+    return CreateCategoryResult(id=category.id)
+
+@router.post(
+    '/edit_category',
+    summary='Редактировать категорию'
+)
+async def edit_category(
+    response: Response, 
+    edit_category_data: EditCategoryData, 
+    session: Session = Depends(get_session), 
+    credentials: JwtAuthorizationCredentials = Security(access_security)
+):
+    user = try_get_user_if_admin(session, credentials)
+    if not user:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Доступ запрещен')
+
+    q = select(CardCategory).where(CardCategory.id == edit_category_data.id)
+    category = session.exec(q).first()
+    if category is None:
+        response.status_code = status.HTTP_404_NOT_FOUND
+        return Message(msg='Категория не найдена')
+
+    category.name = edit_category_data.name
+    session.add(category)
+    session.commit()
+
+    return Message(msg='Данные сохранены')
+
+@router.post(
+    '/delete_category',
+    summary='Удалить категорию'
+)
+async def delete_category(
+    response: Response, 
+    delete_category_data: DeleteCategoryData, 
+    session: Session = Depends(get_session), 
+    credentials: JwtAuthorizationCredentials = Security(access_security)
+):
+    user = try_get_user_if_admin(session, credentials)
+    if not user:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Доступ запрещен')
+
+    q = select(CardCategory).where(CardCategory.id == delete_category_data.id)
+    category = session.exec(q).first()
+    if category is None:
+        response.status_code = status.HTTP_404_NOT_FOUND
+        return Message(msg='Категория не найдена')
+
+    session.delete(category)
+    session.commit()
+
+    return Message(msg='Данные сохранены')
+
+
+@router.post(
+    '/get_users',
+    summary='Получить список пользователей'
+)
+async def get_users(
+    response: Response, 
+    get_users_data: GetUsersData, 
+    session: Session = Depends(get_session), 
+    credentials: JwtAuthorizationCredentials = Security(access_security)
+):
+    user = try_get_user_if_admin(session, credentials)
+    if not user:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Доступ запрещен')
+
+    q = select(User)
+    if get_users_data.role is not None:
+        q = q.where(User.role == get_users_data.role)
+    if get_users_data.query is not None:
+        q = q.where(
+            or_(
+                column('first_name').ilike(f'%{get_users_data.query}%'),
+                column('last_name').ilike(f'%{get_users_data.query}%'),
+                column('patronymic').ilike(f'%{get_users_data.query}%'),
+                column('email').ilike(f'%{get_users_data.query}%')
+            )
+        )
+    if get_users_data.created_from is not None:
+        q = q.where(User.created_at >= get_users_data.created_from)
+    if get_users_data.created_to is not None:
+        q = q.where(User.created_at < get_users_data.created_to)
+
+    count = session.exec(
+        select(func.count()).select_from(q.subquery())
+    ).one()
+    q = q.offset(get_users_data.offset).limit(get_users_data.limit)
+    users = session.exec(q).all()
+    
+    result = []
+    for q_user in users:
+        result.append(GetUsersResult(
+            id=q_user.id,
+            first_name=q_user.first_name,
+            last_name=q_user.last_name,
+            patronymic=q_user.patronymic,
+            email=q_user.email,
+            role=q_user.role,
+            email_verified=q_user.email_verified,
+            avatar=base64.b64encode(q_user.avatar).decode() if q_user.avatar is not None else None,
+            created_at=q_user.created_at
+        ))
+    return GetUsersResultWithCount(count=count, result=result)
+
+@router.post(
+    '/update_user',
+    summary='Обновить роль пользователя'
+)
+async def update_user(
+    response: Response, 
+    update_user_data: UpdateUserData, 
+    session: Session = Depends(get_session), 
+    credentials: JwtAuthorizationCredentials = Security(access_security)
+):
+    user = try_get_user_if_admin(session, credentials)
+    if not user:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Доступ запрещен')
+
+    q = select(User).where(User.id == update_user_data.id)
+    target_user = session.exec(q).first()
+    if target_user is None:
+        response.status_code = status.HTTP_404_NOT_FOUND
+        return Message(msg='Пользователь не найден')
+    
+    target_user.role = update_user_data.role
+    session.add(target_user)
+    session.commit()
+
+    return Message(msg='Данные сохранены')
+
+@router.post(
+    '/update_users',
+    summary='Обновить несколько пользователей'
+)
+async def update_users(
+    response: Response, 
+    update_users_data: UpdateUsersData, 
+    session: Session = Depends(get_session), 
+    credentials: JwtAuthorizationCredentials = Security(access_security)
+):
+    user = try_get_user_if_admin(session, credentials)
+    if not user:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Доступ запрещен')
+
+    update_map = {}
+    for user in update_users_data.update_info:
+        update_map[user.id] = user.role
+
+    q = select(User).where(column('id').in_(update_map.keys()))
+    users = session.exec(q).all()
+
+    for user in users:
+        user.role = update_map[user.id]
+    
+    session.add_all(users)
+    session.commit()
+
+    return Message(msg='Данные сохранены')
+
+@router.post(
+    '/delete_user',
+    summary='Удалить пользователя'
+)
+async def delete_user(
+    response: Response, 
+    delete_user_data: DeleteUserData, 
+    session: Session = Depends(get_session), 
+    credentials: JwtAuthorizationCredentials = Security(access_security)
+):
+    user = try_get_user_if_admin(session, credentials)
+    if not user:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Доступ запрещен')
+
+    q = select(User).where(User.id == delete_user_data.id)
+    target_user = session.exec(q).first()
+    if target_user is None:
+        response.status_code = status.HTTP_404_NOT_FOUND
+        return Message(msg='Пользователь не найден')
+    
+    session.delete(target_user)
+    session.commit()
+
+    return Message(msg='Данные сохранены')
+
+@router.post(
+    '/delete_users',
+    summary='Удалить пользователей'
+)
+async def delete_user(
+    response: Response, 
+    delete_users_data: DeleteUsersData, 
+    session: Session = Depends(get_session), 
+    credentials: JwtAuthorizationCredentials = Security(access_security)
+):
+    user = try_get_user_if_admin(session, credentials)
+    if not user:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Доступ запрещен')
+
+    q = select(User).where(column('id').in_(delete_users_data.ids))
+    target_users = session.exec(q).all()
+
+    session.delete_all(target_users)
+    session.commit()
+
+    return Message(msg='Данные сохранены')
+
+@router.post(
+    '/update_card',
+    summary='Обновить карточку'
+)
+async def update_card(
+    response: Response, 
+    update_card_data: UpdateCardData, 
+    session: Session = Depends(get_session), 
+    credentials: JwtAuthorizationCredentials = Security(access_security)
+):
+    user = try_get_user_if_admin(session, credentials)
+    if not user:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Доступ запрещен')
+
+    q = select(Card).where(Card.id == update_card_data.id)
+    card = session.exec(q).first()
+    if card is None:
+        response.status_code = status.HTTP_404_NOT_FOUND
+        return Message(msg='Карточка не найдена')
+    
+    if update_card_data.title is not None:
+        card.title = update_card_data.title
+    if update_card_data.category_id is not None:
+        q = select(CardCategory).where(CardCategory.id == update_card_data.category_id)
+        category = session.exec(q).first()
+        if category is None:
+            response.status_code = status.HTTP_404_NOT_FOUND
+            return Message(msg='Категория не найдена')
+        card.category_id = update_card_data.category_id
+    if update_card_data.status is not None:
+        card.status = update_card_data.status
+
+    session.add(card)
+    session.commit()
+
+    return Message(msg='Данные сохранены')
+
+@router.post(
+    '/get_event_logs',
+    summary='Получить журнал событий'
+)
+async def get_event_logs(
+    response: Response, 
+    get_event_logs_data: GetEventLogsData, 
+    session: Session = Depends(get_session), 
+    credentials: JwtAuthorizationCredentials = Security(access_security)
+):
+    user = try_get_user_if_admin(session, credentials)
+    if not user:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Доступ запрещен')
+    
+    q = select(LogEvent)
+
+    if get_event_logs_data.created_from is not None:
+        q = q.where(LogEvent.created_at >= get_event_logs_data.created_from)
+    if get_event_logs_data.created_to is not None:
+        q = q.where(LogEvent.created_at < get_event_logs_data.created_to)
+    if get_event_logs_data.name is not None:
+        q = q.where(LogEvent.name == get_event_logs_data.name)
+    if get_event_logs_data.status is not None:
+        q = q.where(LogEvent.status == get_event_logs_data.status)
+    if get_event_logs_data.category is not None:
+        q = q.where(LogEvent.category_id == get_event_logs_data.category)
+
+    count = session.exec(
+        select(func.count()).select_from(q.subquery())
+    ).one()
+
+    q = q.offset(get_event_logs_data.offset).limit(get_event_logs_data.limit)
+    events = session.exec(q).all()
+
+    result = []
+    for event in events:
+        q = select(User).where(User.id == event.user_id)
+        event_user = session.exec(q).first()
+        if not event_user:
+            continue
+        result.append(GetEventLogsResult(
+            id=event.id,
+            user=EventUserInfo(
+                id=event_user.id,
+                first_name=event_user.first_name,
+                last_name=event_user.last_name,
+                patronymic=event_user.patronymic,
+                email=event_user.email,
+                role=event_user.role,
+                email_verified=event_user.email_verified,
+                avatar=base64.b64encode(event_user.avatar).decode() if event_user.avatar is not None else None,
+            ),
+            name=event.name,
+            status=event.status,
+            category=event.category,
+            created_at=event.created_at
+        ))
+
+    return GetEventLogsResultWithCount(count=count, result=result)
