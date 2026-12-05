@@ -1,6 +1,12 @@
 import { useState } from 'react';
 
 import { ModalLayout } from '@/components/Modals/ModalLayout';
+import {
+  NON_MODAL_BACKDROP_SX,
+  NON_MODAL_PAPER_PROPS,
+  NON_MODAL_ROOT_PROPS,
+  useDismissOnOutsidePointer,
+} from '@/components/nonModal';
 import { PermissionGuard } from '@/components/PermissionGuard';
 import type { CardResult, CardRow } from '@/utils/types/cards';
 import { ROLES } from '@/utils/types/roles';
@@ -98,6 +104,12 @@ export function CardPreviewModal({
   const [exportMenuAnchor, setExportMenuAnchor] = useState<HTMLElement | null>(
     null
   );
+
+  useDismissOnOutsidePointer({
+    open: exportMenuAnchor !== null,
+    onClose: () => setExportMenuAnchor(null),
+    anchorEl: exportMenuAnchor,
+  });
   const [isExporting, setIsExporting] = useState(false);
 
   const handleExport = async () => {
@@ -154,6 +166,12 @@ export function CardPreviewModal({
                 anchorEl={exportMenuAnchor}
                 open={exportMenuAnchor !== null}
                 onClose={() => setExportMenuAnchor(null)}
+                disableScrollLock
+                slotProps={{
+                  root: NON_MODAL_ROOT_PROPS,
+                  backdrop: { sx: NON_MODAL_BACKDROP_SX },
+                  paper: NON_MODAL_PAPER_PROPS,
+                }}
               >
                 <MenuItem onClick={() => void handleExport()}>
                   Слайд PowerPoint (.pptx)

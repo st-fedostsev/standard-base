@@ -18,6 +18,13 @@ import {
   Typography,
 } from '@mui/material';
 
+import {
+  NON_MODAL_BACKDROP_SX,
+  NON_MODAL_PAPER_PROPS,
+  NON_MODAL_ROOT_PROPS,
+  useDismissOnOutsidePointer,
+} from './nonModal';
+
 export type MassAction = ActionItem;
 
 type MassActionsPanelProps = {
@@ -52,6 +59,12 @@ export function MassActionsPanel({
 }: MassActionsPanelProps) {
   const role = useCurrentRole();
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
+
+  useDismissOnOutsidePointer({
+    open: Boolean(moreAnchor),
+    onClose: () => setMoreAnchor(null),
+    anchorEl: moreAnchor,
+  });
 
   if (count === 0) return null;
 
@@ -140,8 +153,14 @@ export function MassActionsPanel({
               anchorEl={moreAnchor}
               open={Boolean(moreAnchor)}
               onClose={() => setMoreAnchor(null)}
+              disableScrollLock
               anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
               transformOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+              slotProps={{
+                root: NON_MODAL_ROOT_PROPS,
+                backdrop: { sx: NON_MODAL_BACKDROP_SX },
+                paper: NON_MODAL_PAPER_PROPS,
+              }}
             >
               {visibleMore.map((action) => {
                 const Icon = action.icon;

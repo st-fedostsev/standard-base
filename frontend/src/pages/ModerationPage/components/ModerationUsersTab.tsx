@@ -14,6 +14,7 @@ import {
 import { EmptyState } from '@/components/EmptyState';
 import { FilterBar } from '@/components/FilterBar';
 import { MassActionsPanel } from '@/components/MassActionsPanel';
+import { NonModalSelect } from '@/components/NonModalSelect';
 import { useToast } from '@/components/Toast';
 import { TruncatedText } from '@/components/TruncatedText';
 import { api } from '@/utils/api';
@@ -26,7 +27,6 @@ import {
   Button,
   Chip,
   MenuItem,
-  Select,
   Stack,
   Typography,
 } from '@mui/material';
@@ -243,7 +243,7 @@ export function ModerationUsersTab() {
       sortValue: (user) => ROLE_LABELS[getNewRole(user)],
       sortLabels: SORT_LABELS.text,
       render: (user) => (
-        <Select<Role>
+        <NonModalSelect<Role>
           size='small'
           value={getNewRole(user)}
           onChange={(event) => setNewRole(user.id, event.target.value as Role)}
@@ -265,7 +265,7 @@ export function ModerationUsersTab() {
               {ROLE_LABELS[role]}
             </MenuItem>
           ))}
-        </Select>
+        </NonModalSelect>
       ),
     },
   ];

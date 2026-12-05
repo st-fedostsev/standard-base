@@ -1,6 +1,12 @@
 import { useState } from 'react';
 
 import { DateRangeCalendar } from '@/components/DateRangeCalendar';
+import {
+  NON_MODAL_BACKDROP_SX,
+  NON_MODAL_PAPER_PROPS,
+  NON_MODAL_ROOT_PROPS,
+  useDismissOnOutsidePointer,
+} from '@/components/nonModal';
 import { formatRuDate, parseRuDate } from '@/utils/date';
 import { isInvalidRange, type DateRangeValue } from '@/utils/types/filters';
 import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
@@ -110,6 +116,12 @@ export function DateRangeField({
     // Не стираем введённый текст при закрытии календаря.
     setAnchor(null);
   };
+
+  useDismissOnOutsidePointer({
+    open: Boolean(anchor),
+    onClose: closeCalendar,
+    anchorEl: anchor,
+  });
 
   const handleDateChange =
     (field: ActiveField) => (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -353,8 +365,12 @@ export function DateRangeField({
         transformOrigin={{ vertical: 'top', horizontal: 'left' }}
         marginThreshold={8}
         slotProps={{
+          root: NON_MODAL_ROOT_PROPS,
+          backdrop: { sx: NON_MODAL_BACKDROP_SX },
           paper: {
+            ...NON_MODAL_PAPER_PROPS,
             sx: {
+              ...NON_MODAL_PAPER_PROPS.sx,
               width: 320,
               maxWidth: 'calc(100vw - 16px)',
               mt: 0.5,
