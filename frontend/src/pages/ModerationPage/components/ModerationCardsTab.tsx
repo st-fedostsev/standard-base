@@ -1,53 +1,89 @@
 import { useMemo, useState } from 'react';
 
 import { DataTable } from '@/components/DataTable';
+import { CardTile } from '@/components/CardTile';
 import {
   createEmptySelection,
   isRowSelected,
   type TableSelection,
 } from '@/components/DataTable/selection';
 import { EmptyState } from '@/components/EmptyState';
+import { FilterBar } from '@/components/FilterBar';
 import { MassActionsPanel } from '@/components/MassActionsPanel';
 import { CardPreviewModal } from '@/components/Modals/CardPreviewModal';
 import { useToast } from '@/components/Toast';
-import { CARD_COLUMNS } from '@/pages/CardPage/utils/cardColumns';
 import { api } from '@/utils/api';
-import type { CardRow, CardStatus, GetCardsRequest } from '@/utils/types/cards';
+import type { CardRow, CardStatus } from '@/utils/types/cards';
 import type { ModerationAction } from '@/utils/types/moderation';
 import CancelOutlined from '@mui/icons-material/CancelOutlined';
 import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined';
 import TaskAltOutlined from '@mui/icons-material/TaskAltOutlined';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
-import { Button, Typography } from '@mui/material';
+import { Button, Stack, Typography } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-const MODERATION_CARD_COLUMNS = CARD_COLUMNS.filter(
-  (column) => column.key !== 'status'
-);
-
-const REVIEW_REQUEST: GetCardsRequest = {
-  created_from: null,
-  created_to: null,
-  title: null,
-  status: 'review',
-  category: null,
-  limit: 100,
-  offset: 0,
-};
+import { MODERATION_CARD_COLUMNS } from '../utils/moderationCardColumns';
+import {
+  DEFAULT_MODERATION_CARD_FILTERS,
+  createModerationCardFilterDefs,
+  createModerationCardsRequest,
+  type ModerationCardFilters,
+} from '../utils/moderationCardFilters';
 
 export function ModerationCardsTab() {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
+  const [filters, setFilters] = useState<ModerationCardFilters>(
+    DEFAULT_MODERATION_CARD_FILTERS
+  );
   const [selection, setSelection] =
     useState<TableSelection>(createEmptySelection);
   const [previewCard, setPreviewCard] = useState<CardRow | null>(null);
 
   const cardsQuery = useQuery({
-    queryKey: ['moderation-cards'],
-    queryFn: ({ signal }) => api.Cards.getList(REVIEW_REQUEST, signal),
+    queryKey: [
+      'moderation-cards',
+      filters.created.from,
+      filters.created.to,
+      filters.search.trim(),
+    ],
+    queryFn: ({ signal }) =>
+      api.Cards.getList(createModerationCardsRequest(filters), signal),
   });
 
-  const cards = useMemo(() => cardsQuery.data ?? [], [cardsQuery.data]);
+  const fetchedCards = useMemo(() => cardsQuery.data ?? [], [cardsQuery.data]);
+
+  const filterDefs = useMemo(
+    () => createModerationCardFilterDefs(fetchedCards),
+    [fetchedCards]
+  );
+
+  const cards = useMemo(
+    () =>
+      fetchedCards.filter((card) => {
+        if (
+          filters.visibility.length > 0 &&
+          !filters.visibility.includes(card.visibility)
+        ) {
+          return false;
+        }
+
+        if (
+          filters.authorIds.length > 0 &&
+          !filters.authorIds.includes(card.author.id)
+        ) {
+          return false;
+        }
+
+        return true;
+      }),
+    [fetchedCards, filters.authorIds, filters.visibility]
+  );
+
+  const changeFilters = (next: ModerationCardFilters) => {
+    setFilters(next);
+    setSelection(createEmptySelection());
+  };
 
   const moderateMutation = useMutation({
     mutationFn: async ({
@@ -129,8 +165,26 @@ export function ModerationCardsTab() {
     [cards, selection]
   );
 
+  const hasFilters =
+    filters.created.from !== '' ||
+    filters.created.to !== '' ||
+    filters.search.trim() !== '' ||
+    filters.authorIds.length > 0 ||
+    filters.visibility.length > 0;
+
+  const countLabel = hasFilters
+    ? `Найдено: ${cards.length}`
+    : `На согласовании: ${cards.length}`;
+
   return (
-    <>
+    <Stack spacing={2}>
+      <FilterBar
+        defs={filterDefs}
+        value={filters}
+        defaults={DEFAULT_MODERATION_CARD_FILTERS}
+        onChange={changeFilters}
+      />
+
       <DataTable<CardRow>
         toolbarStart={
           cardsQuery.isError ? (
@@ -142,7 +196,7 @@ export function ModerationCardsTab() {
               variant='subtitle1'
               sx={{ fontWeight: 600, fontSize: 18 }}
             >
-              На согласовании: {cards.length}
+              {countLabel}
             </Typography>
           )
         }
@@ -150,7 +204,10 @@ export function ModerationCardsTab() {
         rows={cards}
         getRowId={(card) => card.id}
         totalMatchingCount={cards.length}
-        showViewSwitcher={false}
+        cardMinWidth={380}
+        renderCard={(card, context) => (
+          <CardTile card={card} context={context} statusLabel='На модерации' />
+        )}
         selection={selection}
         onSelectionChange={setSelection}
         isLoading={cardsQuery.isPending}
@@ -207,8 +264,22 @@ export function ModerationCardsTab() {
         empty={
           <EmptyState
             icon={TaskAltOutlined}
-            title='Карточек нет'
-            description='Новые карточки появятся здесь после отправки на модерацию.'
+            title={hasFilters ? 'Ничего не найдено' : 'Карточек нет'}
+            description={
+              hasFilters
+                ? 'Измените фильтры или сбросьте их.'
+                : 'Новые карточки появятся здесь после отправки на модерацию.'
+            }
+            action={
+              hasFilters ? (
+                <Button
+                  variant='text'
+                  onClick={() => changeFilters(DEFAULT_MODERATION_CARD_FILTERS)}
+                >
+                  Сбросить фильтры
+                </Button>
+              ) : undefined
+            }
           />
         }
       />
@@ -219,6 +290,6 @@ export function ModerationCardsTab() {
         onClose={() => setPreviewCard(null)}
         onExport={handleExport}
       />
-    </>
+    </Stack>
   );
 }

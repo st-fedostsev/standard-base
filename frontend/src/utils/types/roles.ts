@@ -12,7 +12,7 @@ const ROLE_VALUES: readonly string[] = Object.values(ROLES);
 
 export const ROLE_LABELS: Record<Role, string> = {
   [ROLES.Guest]: 'Гость',
-  [ROLES.AuthGuest]: 'Авторизованный гость',
+  [ROLES.AuthGuest]: 'Авторизованный пользователь',
   [ROLES.Author]: 'Автор',
   [ROLES.Admin]: 'Администратор',
 };

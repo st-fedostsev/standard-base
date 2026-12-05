@@ -1,11 +1,12 @@
+import { useEffect } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 
 import { PageLayout } from '@/App/PageLayout';
 import { PageHeaderTabs } from '@/components/PageHeaderTabs';
 import { useAuth } from '@/utils/hooks/useAuth';
 import { ROLES } from '@/utils/types/roles';
-import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
-import PeopleOutlined from '@mui/icons-material/PeopleOutlined';
+import PeopleAltOutlined from '@mui/icons-material/PeopleAltOutlined';
+import StickyNote2Outlined from '@mui/icons-material/StickyNote2Outlined';
 
 import { ModerationCardsTab } from './components/ModerationCardsTab';
 import { ModerationUsersTab } from './components/ModerationUsersTab';
@@ -15,6 +16,14 @@ type ModerationTab = 'cards' | 'users';
 export function ModerationPage() {
   const { user, isPending } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
+
+  useEffect(() => {
+    const current = searchParams.get('tab');
+
+    if (current !== 'users' && current !== 'cards') {
+      setSearchParams({ tab: 'users' }, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   if (isPending) {
     return (
@@ -32,7 +41,7 @@ export function ModerationPage() {
     searchParams.get('tab') === 'cards' ? 'cards' : 'users';
 
   const changeTab = (next: string) => {
-    setSearchParams(next === 'users' ? {} : { tab: next }, { replace: true });
+    setSearchParams({ tab: next }, { replace: true });
   };
 
   return (
@@ -47,12 +56,12 @@ export function ModerationPage() {
             {
               value: 'cards',
               label: 'Карточки',
-              icon: <DescriptionOutlined />,
+              icon: <StickyNote2Outlined />,
             },
             {
               value: 'users',
               label: 'Пользователи',
-              icon: <PeopleOutlined />,
+              icon: <PeopleAltOutlined />,
             },
           ]}
         />

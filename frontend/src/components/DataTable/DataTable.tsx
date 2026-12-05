@@ -41,6 +41,8 @@ export function DataTable<T>({
   kebabMenu,
   onRowClick,
   renderCardMedia,
+  renderCard,
+  cardMinWidth,
   toolbarStart,
   showViewSwitcher = true,
   isLoading = false,
@@ -140,6 +142,9 @@ export function DataTable<T>({
 
     kebabMenu,
     onRowClick,
+
+    renderCard,
+    cardMinWidth,
 
     state,
     errorText,

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 
 import { PageLayout } from '@/App/PageLayout';
+import { CardTile } from '@/components/CardTile';
 import { DataTable } from '@/components/DataTable';
 import {
   createEmptySelection,
@@ -229,6 +230,10 @@ export function CardsPage() {
             rows={rows}
             getRowId={(card) => card.id}
             totalMatchingCount={rows.length}
+            cardMinWidth={380}
+            renderCard={(card, context) => (
+              <CardTile card={card} context={context} />
+            )}
             selection={selection}
             onSelectionChange={setSelection}
             massActionsPanel={
