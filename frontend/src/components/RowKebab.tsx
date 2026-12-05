@@ -81,6 +81,7 @@ export function RowKebab({
         open={Boolean(anchor)}
         onClose={close}
         disableScrollLock
+        transitionDuration={0}
         slotProps={NON_MODAL_MENU_SLOT_PROPS}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}

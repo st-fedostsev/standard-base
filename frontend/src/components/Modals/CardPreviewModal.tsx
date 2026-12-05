@@ -167,6 +167,7 @@ export function CardPreviewModal({
                 open={exportMenuAnchor !== null}
                 onClose={() => setExportMenuAnchor(null)}
                 disableScrollLock
+                transitionDuration={0}
                 slotProps={{
                   root: NON_MODAL_ROOT_PROPS,
                   backdrop: { sx: NON_MODAL_BACKDROP_SX },

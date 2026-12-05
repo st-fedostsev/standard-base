@@ -58,6 +58,7 @@ export function NonModalSelect<T = unknown>({
         MenuProps={{
           ...MenuProps,
           disableScrollLock: true,
+          transitionDuration: 0,
           slotProps: {
             ...MenuProps?.slotProps,
             ...NON_MODAL_MENU_SLOT_PROPS,
@@ -99,6 +100,7 @@ export function NonModalTextFieldSelect({
             onClose: handleClose,
             MenuProps: {
               disableScrollLock: true,
+              transitionDuration: 0,
               slotProps: NON_MODAL_MENU_SLOT_PROPS,
             },
           },

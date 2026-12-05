@@ -224,6 +224,7 @@ export function DateRangeCalendar({
           open={open && Boolean(monthAnchor)}
           onClose={() => setMonthMenu(null)}
           disableScrollLock
+          transitionDuration={0}
           anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
           transformOrigin={{ vertical: 'top', horizontal: 'left' }}
           slotProps={{
@@ -259,6 +260,7 @@ export function DateRangeCalendar({
           open={open && Boolean(yearAnchor)}
           onClose={() => setYearMenu(null)}
           disableScrollLock
+          transitionDuration={0}
           anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
           transformOrigin={{ vertical: 'top', horizontal: 'right' }}
           slotProps={{

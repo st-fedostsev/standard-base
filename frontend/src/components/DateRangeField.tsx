@@ -364,6 +364,7 @@ export function DateRangeField({
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
         transformOrigin={{ vertical: 'top', horizontal: 'left' }}
         marginThreshold={8}
+        transitionDuration={0}
         slotProps={{
           root: NON_MODAL_ROOT_PROPS,
           backdrop: { sx: NON_MODAL_BACKDROP_SX },

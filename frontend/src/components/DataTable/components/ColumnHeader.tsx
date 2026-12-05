@@ -131,6 +131,7 @@ export function ColumnHeader({
         open={open}
         onClose={close}
         disableScrollLock
+        transitionDuration={0}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
         transformOrigin={{ vertical: 'top', horizontal: 'left' }}
         slotProps={{

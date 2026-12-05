@@ -154,6 +154,7 @@ export function MassActionsPanel({
               open={Boolean(moreAnchor)}
               onClose={() => setMoreAnchor(null)}
               disableScrollLock
+              transitionDuration={0}
               anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
               transformOrigin={{ vertical: 'bottom', horizontal: 'center' }}
               slotProps={{

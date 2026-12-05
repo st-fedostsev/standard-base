@@ -80,7 +80,22 @@ export function useDismissOnOutsidePointer({
         return;
       }
 
-      onClose();
+      if (!anchorEl) {
+        onClose();
+        return;
+      }
+
+      const rect = anchorEl.getBoundingClientRect();
+      const margin = 8;
+      const isVisible =
+        rect.bottom > margin &&
+        rect.top < window.innerHeight - margin &&
+        rect.right > margin &&
+        rect.left < window.innerWidth - margin;
+
+      if (!isVisible) {
+        onClose();
+      }
     };
 
     document.addEventListener('pointerdown', handlePointerDown, true);
