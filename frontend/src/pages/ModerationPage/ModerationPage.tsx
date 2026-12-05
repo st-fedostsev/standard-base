@@ -21,7 +21,7 @@ export function ModerationPage() {
     const current = searchParams.get('tab');
 
     if (current !== 'users' && current !== 'cards') {
-      setSearchParams({ tab: 'users' }, { replace: true });
+      setSearchParams({ tab: 'cards' }, { replace: true });
     }
   }, [searchParams, setSearchParams]);
 
@@ -38,7 +38,7 @@ export function ModerationPage() {
   }
 
   const tab: ModerationTab =
-    searchParams.get('tab') === 'cards' ? 'cards' : 'users';
+    searchParams.get('tab') === 'users' ? 'users' : 'cards';
 
   const changeTab = (next: string) => {
     setSearchParams({ tab: next }, { replace: true });
