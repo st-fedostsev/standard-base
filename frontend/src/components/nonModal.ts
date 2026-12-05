@@ -69,10 +69,26 @@ export function useDismissOnOutsidePointer({
       onClose();
     };
 
+    const handleScroll = (event: Event) => {
+      const target = event.target;
+
+      // Скролл внутри самой выпадашки не должен её закрывать.
+      if (
+        target instanceof Element &&
+        target.closest('[data-non-modal-layer]')
+      ) {
+        return;
+      }
+
+      onClose();
+    };
+
     document.addEventListener('pointerdown', handlePointerDown, true);
+    document.addEventListener('scroll', handleScroll, true);
 
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown, true);
+      document.removeEventListener('scroll', handleScroll, true);
     };
   }, [anchorEl, ignoreRef, onClose, open]);
 }
