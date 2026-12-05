@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { Sticky } from '@/components/Sticky';
 import type { NavItem } from '@/utils/types/navigation';
 import MenuIcon from '@mui/icons-material/Menu';
 import { Box, Drawer, IconButton, useMediaQuery } from '@mui/material';
@@ -103,40 +102,47 @@ export function Menu({ items, footerItems = [], title, children }: MenuProps) {
           </Drawer>
         </>
       ) : (
-        <Sticky side='top' className={styles.sticky}>
-          {/* В режиме иконок раскрытая панель находится поверх страницы. */}
+        <>
+          {/* Резервирует место под фиксированное меню в потоке страницы. */}
           <Box
+            aria-hidden='true'
+            className={styles.sidebarSpacer}
+            sx={{ width: isRail ? RAIL_WIDTH : FULL_WIDTH }}
+          />
+
+          {/*
+            Меню закреплено относительно окна и не уезжает при прокрутке.
+            В режиме иконок раскрытая панель находится поверх страницы.
+          */}
+          <Box
+            component='nav'
+            aria-label='Основное меню'
+            className={styles.menu}
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={() => setHovered(false)}
+            onFocus={(event) => {
+              if (event.target.matches(':focus-visible')) {
+                setFocused(true);
+              }
+            }}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) {
+                setFocused(false);
+              }
+            }}
             sx={{
-              position: 'relative',
-              width: isRail ? RAIL_WIDTH : FULL_WIDTH,
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              zIndex: 1200,
+              width: expanded ? FULL_WIDTH : RAIL_WIDTH,
+              bgcolor: '#fff',
+              boxShadow: SIDEBAR_SHADOW,
             }}
           >
-            <Box
-              component='nav'
-              aria-label='Основное меню'
-              className={styles.menu}
-              onMouseEnter={() => setHovered(true)}
-              onMouseLeave={() => setHovered(false)}
-              onFocus={(event) => {
-                if (event.target.matches(':focus-visible')) {
-                  setFocused(true);
-                }
-              }}
-              onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget)) {
-                  setFocused(false);
-                }
-              }}
-              sx={{
-                width: expanded ? FULL_WIDTH : RAIL_WIDTH,
-                bgcolor: '#fff',
-                boxShadow: SIDEBAR_SHADOW,
-              }}
-            >
-              {sidebarContent}
-            </Box>
+            {sidebarContent}
           </Box>
-        </Sticky>
+        </>
       )}
 
       <Box
