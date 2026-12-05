@@ -1,6 +1,6 @@
 import type { DateRangeValue, FilterDef } from '@/utils/types/filters';
 import type { AdminUser } from '@/utils/types/moderation';
-import { ROLE_LABELS, ROLES, type Role } from '@/utils/types/roles';
+import { ROLES, ROLE_LABELS, type Role } from '@/utils/types/roles';
 
 export type UserFilters = {
   created: DateRangeValue;
@@ -24,7 +24,7 @@ export const USER_FILTER_DEFS: FilterDef[] = [
   {
     type: 'search',
     key: 'search',
-    placeholder: 'Поиск по имени, email или GUID',
+    placeholder: 'Поиск по имени, почте, ID',
   },
   {
     type: 'select',

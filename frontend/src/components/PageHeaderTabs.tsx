@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 
-import { Tab, Tabs } from '@mui/material';
+import { Tab, Tabs, Typography } from '@mui/material';
 
 export type PageHeaderTab = {
   value: string;
@@ -38,15 +38,12 @@ export function PageHeaderTabs({
         },
 
         '& .MuiTab-root': {
+          typography: 'body1',
           minWidth: 0,
           minHeight: 40,
           mr: 3,
           px: 0,
           gap: 1,
-          fontFamily: 'Raleway, sans-serif',
-          fontSize: 16,
-          fontWeight: 500,
-          lineHeight: '24px',
           textTransform: 'none',
           color: 'text.primary',
 
@@ -55,7 +52,7 @@ export function PageHeaderTabs({
           },
 
           '&.Mui-selected': {
-            color: 'primary.main',
+            color: 'text.primary',
           },
         },
       }}
@@ -64,7 +61,11 @@ export function PageHeaderTabs({
         <Tab
           key={tab.value}
           value={tab.value}
-          label={tab.label}
+          label={
+            <Typography variant='body1' component='span' color='inherit'>
+              {tab.label}
+            </Typography>
+          }
           icon={tab.icon}
           iconPosition='start'
           disabled={tab.disabled}
