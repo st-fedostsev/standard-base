@@ -32,6 +32,13 @@ export type SortState = {
   dir: SortDir;
 } | null;
 
+export type CardRenderContext = {
+  isSelected: boolean;
+  selectable: boolean;
+  onToggle: () => void;
+  kebabMenu?: ActionItem[];
+};
+
 export type MassActionsContext = {
   /** Все выбранные ID, включая скрытые фильтром. */
   count: number;
@@ -51,11 +58,20 @@ export type DataTableProps<T> = {
   /** Содержимое слева от переключателя вида, например счётчик. */
   toolbarStart?: ReactNode;
 
+  /** Показывать переключатель «таблица/карточки». По умолчанию true. */
+  showViewSwitcher?: boolean;
+
   /**
    * Необязательное изображение или другой блок в верхней части карточки.
    * Показывается только в карточном представлении.
    */
   renderCardMedia?: (row: T) => ReactNode;
+
+  /** Кастомное содержимое карточки в карточном представлении. */
+  renderCard?: (row: T, context: CardRenderContext) => ReactNode;
+
+  /** Минимальная ширина карточки в сетке. По умолчанию 260. */
+  cardMinWidth?: number;
 
   totalMatchingCount: number;
   selection: TableSelection;
@@ -90,6 +106,9 @@ export type TableViewProps<T> = {
 
   kebabMenu?: (row: T) => ActionItem[];
   onRowClick?: (row: T) => void;
+
+  renderCard?: (row: T, context: CardRenderContext) => ReactNode;
+  cardMinWidth?: number;
 
   state: TableState;
   errorText?: string;

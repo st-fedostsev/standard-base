@@ -1,3 +1,4 @@
+import { AdminApi } from '@/utils/api/adminApi';
 import { AuthApi } from '@/utils/api/authApi';
 import { CardsApi } from '@/utils/api/cardsApi';
 import { createHttpClient } from '@/utils/api/client';
@@ -24,11 +25,13 @@ export default class Api {
   public readonly Auth: AuthApi;
   public readonly Notifications: NotificationsApi;
   public readonly Cards: CardsApi;
+  public readonly Admin: AdminApi;
 
   constructor(http: AxiosInstance = createHttpClient()) {
     this.Auth = new AuthApi(http);
     this.Notifications = new NotificationsApi(http);
     this.Cards = new CardsApi(http);
+    this.Admin = new AdminApi(http);
   }
 }
 
