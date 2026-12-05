@@ -13,6 +13,13 @@ import {
   MenuItem,
 } from '@mui/material';
 
+import {
+  NON_MODAL_BACKDROP_SX,
+  NON_MODAL_PAPER_PROPS,
+  NON_MODAL_ROOT_PROPS,
+  useDismissOnOutsidePointer,
+} from '../../nonModal';
+
 import { menuDividerSx, menuItemSx, railItemSx, revealSx } from './menuItemSx';
 
 type UserMenuProps = {
@@ -55,6 +62,12 @@ export function UserMenu({ rail, expanded, popupWidth }: UserMenuProps) {
       }
     });
   };
+
+  useDismissOnOutsidePointer({
+    open: isOpen,
+    onClose: () => setIsOpen(false),
+    anchorEl: anchor,
+  });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -178,8 +191,12 @@ export function UserMenu({ rail, expanded, popupWidth }: UserMenuProps) {
         anchorOrigin={{ vertical: 'top', horizontal: 'left' }}
         transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}
         slotProps={{
+          root: NON_MODAL_ROOT_PROPS,
+          backdrop: { sx: NON_MODAL_BACKDROP_SX },
           paper: {
+            ...NON_MODAL_PAPER_PROPS,
             sx: {
+              ...NON_MODAL_PAPER_PROPS.sx,
               width: popupWidth,
               maxHeight: 'calc(100dvh - 32px)',
               boxSizing: 'border-box',

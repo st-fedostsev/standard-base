@@ -19,6 +19,12 @@ import {
   menuDividerSx,
   menuItemSx,
 } from '@/components/Menu/components/menuItemSx';
+import {
+  NON_MODAL_BACKDROP_SX,
+  NON_MODAL_PAPER_PROPS,
+  NON_MODAL_ROOT_PROPS,
+  useDismissOnOutsidePointer,
+} from '@/components/nonModal';
 
 import type { SortDir, SortLabels } from '../types';
 
@@ -39,6 +45,12 @@ export function ColumnHeader({
   const open = Boolean(anchor);
 
   const close = () => setAnchor(null);
+
+  useDismissOnOutsidePointer({
+    open,
+    onClose: close,
+    anchorEl: anchor,
+  });
 
   const pick = (direction: SortDir | null) => {
     close();
@@ -118,11 +130,17 @@ export function ColumnHeader({
         anchorEl={anchor}
         open={open}
         onClose={close}
+        disableScrollLock
+        transitionDuration={0}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
         transformOrigin={{ vertical: 'top', horizontal: 'left' }}
         slotProps={{
+          root: NON_MODAL_ROOT_PROPS,
+          backdrop: { sx: NON_MODAL_BACKDROP_SX },
           paper: {
+            ...NON_MODAL_PAPER_PROPS,
             sx: {
+              ...NON_MODAL_PAPER_PROPS.sx,
               minWidth: 289,
               maxWidth: 'calc(100vw - 32px)',
               borderRadius: 2,

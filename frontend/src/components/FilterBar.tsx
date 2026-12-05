@@ -3,6 +3,7 @@ import { Fragment } from 'react';
 import { DateRangeField } from '@/components/DateRangeField';
 import fieldStyles from '@/components/FilterField.module.css';
 import { MultiSelectField } from '@/components/MultiSelectField';
+import { NonModalTextFieldSelect } from '@/components/NonModalSelect';
 import { PermissionGuard } from '@/components/PermissionGuard';
 import { SearchInput } from '@/components/SearchInput';
 import {
@@ -14,7 +15,7 @@ import {
   type FilterValues,
 } from '@/utils/types/filters';
 import CancelOutlined from '@mui/icons-material/CancelOutlined';
-import { Box, Button, MenuItem, TextField, Typography } from '@mui/material';
+import { Box, Button, MenuItem, Typography } from '@mui/material';
 
 import { fieldSx } from './fieldSx';
 
@@ -93,8 +94,7 @@ export function FilterBar<T extends FilterValues>({
 
       case 'select':
         return (
-          <TextField
-            select
+          <NonModalTextFieldSelect
             sx={{
               ...fieldSx,
             }}
@@ -111,7 +111,7 @@ export function FilterBar<T extends FilterValues>({
                 {option.label}
               </MenuItem>
             ))}
-          </TextField>
+          </NonModalTextFieldSelect>
         );
 
       case 'multiselect':
