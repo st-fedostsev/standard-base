@@ -23,6 +23,7 @@ class User(SQLModel, table=True):
     email_verified: bool = Field(default=False)
     avatar: bytes = Field(sa_column=Column(LargeBinary, nullable=True))
     credential_updates: int = Field(default=0, nullable=False) # used to revoke jwt tokens after credential update
+    created_at: datetime.datetime = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc))
 
 AUTH_CODE_VALID_FOR = 5 # minutes
 AUTH_CODE_MAX_TRIES = 3

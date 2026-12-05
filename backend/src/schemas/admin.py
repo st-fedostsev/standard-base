@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 from typing import Optional
-from models import UserRole, CardStatus
+from models import UserRole, CardStatus, LogName, LogStatus, LogCategory
 import uuid
 import datetime
 
@@ -19,6 +19,9 @@ class DeleteCategoryData(BaseModel):
     id: uuid.UUID
 
 class GetUsersData(BaseModel):
+    created_from: Optional[datetime.datetime]
+    created_to: Optional[datetime.datetime]
+    query: Optional[str]
     role: Optional[UserRole]
     limit: int
     offset: int
@@ -32,13 +35,51 @@ class GetUsersResult(BaseModel):
     role: UserRole
     email_verified: bool
     avatar: Optional[str]
+    created_at: datetime.datetime
+
+class GetUsersResultWithCount(BaseModel):
+    count: int
+    result: list[GetUsersResult]
 
 class UpdateUserData(BaseModel):
     id: uuid.UUID
     role: UserRole
+
+class UpdateUsersData(BaseModel):
+    update_info: list[UpdateUserData]
+
+class DeleteUserData(BaseModel):
+    id: uuid.UUID
+
+class DeleteUsersData(BaseModel):
+    ids: list[uuid.UUID]
 
 class UpdateCardData(BaseModel):
     id: uuid.UUID
     title: Optional[str]
     category_id: Optional[uuid.UUID]
     status: Optional[CardStatus]
+
+class GetEventLogsData(BaseModel):
+    created_from: Optional[datetime.datetime]
+    created_to: Optional[datetime.datetime]
+    name: Optional[LogName]
+    status: Optional[LogStatus]
+    category: Optional[LogCategory]
+    limit: int
+    offset: int
+
+class EventUserInfo(GetUsersResult):
+    pass
+
+class GetEventLogsResult(BaseModel):
+    id: uuid.UUID
+    user: EventUserInfo
+    name: LogName
+    status: LogStatus
+    category: LogCategory
+    created_at: datetime.datetime
+
+class GetEventLogsResultWithCount(BaseModel):
+    count: int
+    result: list[GetEventLogsResult]

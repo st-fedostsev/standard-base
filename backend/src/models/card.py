@@ -12,6 +12,7 @@ from pptx.parts.image import Image
 from utils import pptx
 import io
 from pathlib import Path
+from copy import deepcopy
 
 class CardStatus(str, enum.Enum):
     draft = 'draft'
@@ -145,7 +146,7 @@ class Card(SQLModel, table=True):
             created_at=datetime.datetime.now(datetime.timezone.utc)
         )
 
-    async def to_pptx(self) -> bytes:
+    async def to_presentation(self) -> Presentation:
         presentation = Presentation(TEMPLATE_PATH)
 
         results = [
@@ -225,8 +226,53 @@ class Card(SQLModel, table=True):
         )
         slide, shape = await asyncio.to_thread(pptx.find_by_token, presentation, '{{activities}}')
         pptx.fill_list(shape.text_frame, self.activities)
+        return presentation
 
+    async def to_pptx(self) -> bytes:
+        prs = await self.to_presentation()
         buf = io.BytesIO()
-        presentation.save(buf)
+        prs.save(buf)
         return buf.getvalue()
     
+    @staticmethod
+    async def merge_to_pptx(cards) -> bytes:
+        if len(cards) == 0:
+            return None
+        
+        if len(cards) == 1:
+            return await cards[0].to_pptx()
+        
+        base_prs = await cards[0].to_presentation()
+        blank_layout = base_prs.slide_layouts[0]
+
+        for card in cards[1:]:
+            prs = await card.to_presentation()
+            for slide in prs.slides:
+                new_slide = base_prs.slides.add_slide(blank_layout)
+
+                for placeholder in list(new_slide.placeholders):
+                    element = placeholder.element
+                    element.getparent().remove(element)
+
+                for shape in slide.shapes:
+                    if shape.shape_type == MSO_SHAPE_TYPE.PICTURE:
+                        picture = new_slide.shapes.add_picture(
+                            io.BytesIO(shape.image.blob),
+                            shape.left,
+                            shape.top,
+                            width=shape.width,
+                            height=shape.height
+                        )
+                        picture.crop_left = shape.crop_left
+                        picture.crop_right = shape.crop_right
+                        picture.crop_top = shape.crop_top
+                        picture.crop_bottom = shape.crop_bottom
+                        picture.rotation = shape.rotation
+                    else:
+                        new_slide.shapes._spTree.insert_element_before(
+                            deepcopy(shape.element), "p:extLst"
+                        )
+        
+        buf = io.BytesIO()
+        base_prs.save(buf)
+        return buf.getvalue()
