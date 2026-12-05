@@ -1,14 +1,21 @@
+import { useMemo } from 'react';
+
 import { api } from '@/utils/api';
 import { useAuth } from '@/utils/hooks/useAuth';
+import { useCurrentRole } from '@/utils/hooks/useCurrentRole';
 import {
   CARD_STATUS_LABELS,
+  type CardAuthor,
   type CardCategory,
   type CardFilters,
   type CardRow,
   type CardStatus,
   type GetCardsRequest,
 } from '@/utils/types/cards';
+import { ROLES } from '@/utils/types/roles';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+
+import { getCardAuthorName } from './cardUtils';
 
 const PAGE_SIZE = 30;
 const NO_CATEGORIES: CardCategory[] = [];
@@ -41,7 +48,7 @@ function createRequest(filters: CardFilters, offset: number): GetCardsRequest {
     created_from: toIsoDateTime(filters.created.from),
     created_to: toIsoDateTime(filters.created.to, true),
     title: filters.search.trim() || null,
-    author_ids: null,
+    author_ids: filters.authorIds.length > 0 ? filters.authorIds : null,
     statuses: statuses.length > 0 ? statuses : null,
     categories: filters.category.length > 0 ? filters.category : null,
     limit: PAGE_SIZE,
@@ -51,6 +58,8 @@ function createRequest(filters: CardFilters, offset: number): GetCardsRequest {
 
 export function useCardsPageData(filters: CardFilters) {
   const { isPending: isAuthPending } = useAuth();
+  const role = useCurrentRole();
+  const canLoadAuthors = role === ROLES.Admin;
 
   const categoriesQuery = useQuery({
     queryKey: ['card-categories'],
@@ -59,6 +68,23 @@ export function useCardsPageData(filters: CardFilters) {
     meta: {
       globalLoader: true,
     },
+  });
+
+  const authorsQuery = useQuery({
+    queryKey: ['card-authors'],
+    queryFn: ({ signal }) =>
+      api.Admin.getUsers(
+        {
+          created_from: null,
+          created_to: null,
+          query: null,
+          role: null,
+          limit: 1000,
+          offset: 0,
+        },
+        signal
+      ),
+    enabled: canLoadAuthors && !isAuthPending,
   });
 
   const cardsQuery = useInfiniteQuery({
@@ -105,18 +131,42 @@ export function useCardsPageData(filters: CardFilters) {
   const totalCount = pages[0]?.total ?? 0;
   const categories = categoriesQuery.data ?? NO_CATEGORIES;
 
-  const authorsById = new Map<string, CardRow['author']>();
+  const fallbackAuthors = useMemo(() => {
+    const authorsById = new Map<string, CardAuthor>();
 
-  for (const card of cards) {
-    if (card.author?.id) {
-      authorsById.set(card.author.id, card.author);
+    for (const card of cards) {
+      if (card.author?.id) {
+        authorsById.set(card.author.id, card.author);
+      }
     }
-  }
+
+    return [...authorsById.values()];
+  }, [cards]);
+
+  const authors = useMemo(() => {
+    const fromUsers = authorsQuery.data
+      ?.filter(
+        (user) => user.role === ROLES.Author || user.role === ROLES.Admin
+      )
+      .map((user) => ({
+        id: user.id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        patronymic: user.patronymic,
+      }));
+
+    const source =
+      fromUsers && fromUsers.length > 0 ? fromUsers : fallbackAuthors;
+
+    return [...source].sort((a, b) =>
+      getCardAuthorName(a).localeCompare(getCardAuthorName(b), 'ru')
+    );
+  }, [authorsQuery.data, fallbackAuthors]);
 
   return {
     cards,
     categories,
-    authors: [...authorsById.values()],
+    authors,
 
     // Общее количество карточек с сервера.
     totalCount,

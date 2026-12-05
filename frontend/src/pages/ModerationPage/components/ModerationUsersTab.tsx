@@ -207,6 +207,7 @@ export function ModerationUsersTab() {
         return next;
       });
       await queryClient.invalidateQueries({ queryKey: ['moderation-users'] });
+      await queryClient.invalidateQueries({ queryKey: ['card-authors'] });
       await queryClient.invalidateQueries({ queryKey: ['cards'] });
       showToast({ message, use: 'success' });
     },
