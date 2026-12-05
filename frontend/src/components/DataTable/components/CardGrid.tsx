@@ -15,8 +15,6 @@ export function CardGrid<T>({
   columns,
   rows,
   getRowId,
-  sort,
-  onSortChange,
   selectable,
   selectedIds,
   allSelected,
@@ -28,13 +26,15 @@ export function CardGrid<T>({
   state,
   errorText,
   renderCardMedia,
+  renderCard,
+  cardMinWidth,
 }: CardGridProps<T>) {
+  const minCardWidth = cardMinWidth ?? 260;
+  const gridTemplateColumns = `repeat(auto-fit, minmax(min(100%, ${minCardWidth}px), 1fr))`;
+
   return (
     <Box>
       <CardToolbar
-        columns={columns}
-        sort={sort}
-        onSortChange={onSortChange}
         selectable={selectable}
         allSelected={allSelected}
         someSelected={someSelected}
@@ -48,8 +48,7 @@ export function CardGrid<T>({
           aria-busy='true'
           sx={{
             display: 'grid',
-            gridTemplateColumns:
-              'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
+            gridTemplateColumns,
             gap: 2,
           }}
         >
@@ -91,13 +90,40 @@ export function CardGrid<T>({
             p: 0,
             listStyle: 'none',
             display: 'grid',
-            gridTemplateColumns:
-              'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
+            gridTemplateColumns,
             gap: 2,
           }}
         >
           {rows.map((row) => {
             const id = getRowId(row);
+
+            if (renderCard) {
+              const isSelected = selectable && (selectedIds?.has(id) ?? false);
+
+              return (
+                <Box
+                  component='li'
+                  key={id}
+                  sx={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    minWidth: 0,
+                    overflow: 'hidden',
+                    border: '1px solid',
+                    borderColor: isSelected ? 'primary.main' : 'divider',
+                    borderRadius: 2,
+                    bgcolor: 'background.paper',
+                  }}
+                >
+                  {renderCard(row, {
+                    isSelected,
+                    selectable,
+                    onToggle: () => onToggleOne(id),
+                    kebabMenu: kebabMenu?.(row),
+                  })}
+                </Box>
+              );
+            }
 
             return (
               <CardItem

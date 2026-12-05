@@ -1,49 +1,90 @@
+import { useMemo } from 'react';
+
 import { api } from '@/utils/api';
+import { useAuth } from '@/utils/hooks/useAuth';
+import { useCurrentRole } from '@/utils/hooks/useCurrentRole';
 import {
   CARD_STATUS_LABELS,
+  type CardAuthor,
   type CardCategory,
   type CardFilters,
   type CardRow,
   type CardStatus,
   type GetCardsRequest,
 } from '@/utils/types/cards';
+import { ROLES } from '@/utils/types/roles';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+
+import { getCardAuthorName } from './cardUtils';
 
 const PAGE_SIZE = 30;
 const NO_CATEGORIES: CardCategory[] = [];
 
 type CardsPage = {
   rows: CardRow[];
+  total: number;
 };
 
 function isCardStatus(value: string): value is CardStatus {
   return Object.prototype.hasOwnProperty.call(CARD_STATUS_LABELS, value);
 }
 
+/**
+ * Backend ждёт datetime с таймзоной, а фильтр хранит дату как YYYY-MM-DD. Для
+ * конечной даты берём конец дня, чтобы она входила в диапазон.
+ */
+function toIsoDateTime(date: string, endOfDay = false): string | null {
+  if (!date) {
+    return null;
+  }
+
+  return `${date}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}Z`;
+}
+
 function createRequest(filters: CardFilters, offset: number): GetCardsRequest {
-  const selectedStatus =
-    filters.status.length === 1 && isCardStatus(filters.status[0])
-      ? filters.status[0]
-      : null;
+  const statuses = filters.status.filter(isCardStatus);
 
   return {
-    created_from: filters.created.from || null,
-    created_to: filters.created.to || null,
+    created_from: toIsoDateTime(filters.created.from),
+    created_to: toIsoDateTime(filters.created.to, true),
     title: filters.search.trim() || null,
-    status: selectedStatus,
-    category: filters.category.length === 1 ? filters.category[0] : null,
+    author_ids: filters.authorIds.length > 0 ? filters.authorIds : null,
+    statuses: statuses.length > 0 ? statuses : null,
+    categories: filters.category.length > 0 ? filters.category : null,
     limit: PAGE_SIZE,
     offset,
   };
 }
 
 export function useCardsPageData(filters: CardFilters) {
+  const { isPending: isAuthPending } = useAuth();
+  const role = useCurrentRole();
+  const canLoadAuthors = role === ROLES.Admin;
+
   const categoriesQuery = useQuery({
     queryKey: ['card-categories'],
     queryFn: ({ signal }) => api.Cards.getCategories(signal),
+    enabled: !isAuthPending,
     meta: {
       globalLoader: true,
     },
+  });
+
+  const authorsQuery = useQuery({
+    queryKey: ['card-authors'],
+    queryFn: ({ signal }) =>
+      api.Admin.getUsers(
+        {
+          created_from: null,
+          created_to: null,
+          query: null,
+          role: null,
+          limit: 1000,
+          offset: 0,
+        },
+        signal
+      ),
+    enabled: canLoadAuthors && !isAuthPending,
   });
 
   const cardsQuery = useInfiniteQuery({
@@ -61,21 +102,23 @@ export function useCardsPageData(filters: CardFilters) {
 
     initialPageParam: 0,
 
+    enabled: !isAuthPending,
+
     queryFn: async ({ pageParam, signal }): Promise<CardsPage> => {
       const request = createRequest(filters, pageParam);
-      const rows = await api.Cards.getList(request, signal);
+      const { count, result } = await api.Cards.getList(request, signal);
 
-      return { rows };
+      return { rows: result, total: count };
     },
 
-    // GET /cards/get возвращает массив без общего количества.
-    // Поэтому продолжаем загрузку, пока приходит полная страница.
+    // Сервер отдаёт общий count. Продолжаем загрузку, пока не получили все.
     getNextPageParam: (lastPage, allPages) => {
-      if (lastPage.rows.length < PAGE_SIZE) {
-        return undefined;
-      }
+      const loaded = allPages.reduce(
+        (count, page) => count + page.rows.length,
+        0
+      );
 
-      return allPages.reduce((count, page) => count + page.rows.length, 0);
+      return loaded < lastPage.total ? loaded : undefined;
     },
 
     meta: {
@@ -85,26 +128,52 @@ export function useCardsPageData(filters: CardFilters) {
 
   const pages = cardsQuery.data?.pages ?? [];
   const cards = pages.flatMap((page) => page.rows);
+  const totalCount = pages[0]?.total ?? 0;
   const categories = categoriesQuery.data ?? NO_CATEGORIES;
 
-  const authorsById = new Map<string, CardRow['author']>();
+  const fallbackAuthors = useMemo(() => {
+    const authorsById = new Map<string, CardAuthor>();
 
-  for (const card of cards) {
-    if (card.author?.id) {
-      authorsById.set(card.author.id, card.author);
+    for (const card of cards) {
+      if (card.author?.id) {
+        authorsById.set(card.author.id, card.author);
+      }
     }
-  }
+
+    return [...authorsById.values()];
+  }, [cards]);
+
+  const authors = useMemo(() => {
+    const fromUsers = authorsQuery.data
+      ?.filter(
+        (user) => user.role === ROLES.Author || user.role === ROLES.Admin
+      )
+      .map((user) => ({
+        id: user.id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        patronymic: user.patronymic,
+      }));
+
+    const source =
+      fromUsers && fromUsers.length > 0 ? fromUsers : fallbackAuthors;
+
+    return [...source].sort((a, b) =>
+      getCardAuthorName(a).localeCompare(getCardAuthorName(b), 'ru')
+    );
+  }, [authorsQuery.data, fallbackAuthors]);
 
   return {
     cards,
     categories,
-    authors: [...authorsById.values()],
+    authors,
 
-    // Это число уже загруженных строк, не общий count с сервера.
-    totalCount: cards.length,
+    // Общее количество карточек с сервера.
+    totalCount,
 
     hasNextPage: cardsQuery.hasNextPage ?? false,
-    isInitialLoading: cardsQuery.isPending || categoriesQuery.isPending,
+    isInitialLoading:
+      isAuthPending || cardsQuery.isPending || categoriesQuery.isPending,
     isInitialError:
       (cardsQuery.isError && cards.length === 0) || categoriesQuery.isError,
 

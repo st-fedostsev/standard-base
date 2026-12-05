@@ -192,10 +192,10 @@ async def get_cards(
                     is_positive=card.is_positive_result_2,
                 ),
                 ResultInfo(
-                    title=card.result_title_2,
-                    before=card.result_old_2,
-                    after=card.result_new_2,
-                    is_positive=card.is_positive_result_2,
+                    title=card.result_title_3,
+                    before=card.result_old_3,
+                    after=card.result_new_3,
+                    is_positive=card.is_positive_result_3,
                 )
             ],
             activities=card.activities,

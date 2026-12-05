@@ -47,7 +47,7 @@ const bodyCellSx = {
 
   '& .MuiChip-root': {
     maxWidth: '100%',
-    height: 24,
+    minHeight: 24,
     borderRadius: 12,
     fontFamily: 'Raleway, sans-serif',
     fontSize: 12,
