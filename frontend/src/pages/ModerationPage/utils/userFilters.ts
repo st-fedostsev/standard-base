@@ -1,6 +1,12 @@
+import {
+  readDateRangeParam,
+  readStringParam,
+  writeDateRangeParam,
+  writeStringParam,
+} from '@/utils/filtersUrl';
 import type { DateRangeValue, FilterDef } from '@/utils/types/filters';
 import type { AdminUser } from '@/utils/types/moderation';
-import { ROLES, ROLE_LABELS, type Role } from '@/utils/types/roles';
+import { isRole, ROLES, ROLE_LABELS, type Role } from '@/utils/types/roles';
 
 export type UserFilters = {
   created: DateRangeValue;
@@ -13,6 +19,40 @@ export const DEFAULT_USER_FILTERS: UserFilters = {
   search: '',
   role: ROLES.Guest,
 };
+
+function isUserRole(value: string): value is Role | 'all' {
+  return value === 'all' || isRole(value);
+}
+
+/** Собирает фильтры вкладки пользователей из query-параметров. */
+export function parseUserFilters(params: URLSearchParams): UserFilters {
+  const role = params.get('role') ?? '';
+
+  return {
+    created: readDateRangeParam(
+      params,
+      'createdFrom',
+      'createdTo',
+      DEFAULT_USER_FILTERS.created
+    ),
+    search: readStringParam(params, 'search'),
+    role: isUserRole(role) ? role : DEFAULT_USER_FILTERS.role,
+  };
+}
+
+/** Записывает фильтры вкладки пользователей в query-параметры. */
+export function applyUserFilters(
+  params: URLSearchParams,
+  filters: UserFilters
+): URLSearchParams {
+  const next = new URLSearchParams(params);
+
+  writeDateRangeParam(next, 'createdFrom', 'createdTo', filters.created);
+  writeStringParam(next, 'search', filters.search);
+  writeStringParam(next, 'role', filters.role, DEFAULT_USER_FILTERS.role);
+
+  return next;
+}
 
 export const USER_FILTER_DEFS: FilterDef[] = [
   {
