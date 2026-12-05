@@ -1,7 +1,9 @@
 import type {
+  AdminDeleteUserRequest,
   AdminUpdateCardRequest,
   AdminUpdateUserRequest,
   AdminUser,
+  AdminUsersPage,
   AdminUsersRequest,
 } from '@/utils/types/moderation';
 import type { AxiosInstance } from 'axios';
@@ -31,23 +33,41 @@ export class AdminApi {
     this.http = http;
   }
 
-  /** Список пользователей для страницы согласования. */
-  getUsers = async (
+  /** Страница пользователей вместе с общим количеством совпадений. */
+  getUsersPage = async (
     payload: AdminUsersRequest,
     signal?: AbortSignal
-  ): Promise<AdminUser[]> => {
+  ): Promise<AdminUsersPage> => {
     const { data } = await this.http.post<AdminUsersResponse>(
       '/admin/get_users',
       payload,
       { signal }
     );
 
-    return data.result.map(normalizeAdminUser);
+    return {
+      count: data.count,
+      users: data.result.map(normalizeAdminUser),
+    };
+  };
+
+  /** Список пользователей для страницы согласования. */
+  getUsers = async (
+    payload: AdminUsersRequest,
+    signal?: AbortSignal
+  ): Promise<AdminUser[]> => {
+    const page = await this.getUsersPage(payload, signal);
+
+    return page.users;
   };
 
   /** Принять пользователя: меняет роль. */
   updateUser = async (payload: AdminUpdateUserRequest): Promise<void> => {
     await this.http.post('/admin/update_user', payload);
+  };
+
+  /** Удалить пользователя. */
+  deleteUser = async (payload: AdminDeleteUserRequest): Promise<void> => {
+    await this.http.post('/admin/delete_user', payload);
   };
 
   /** Обновить статус карточки при согласовании. */

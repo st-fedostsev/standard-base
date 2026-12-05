@@ -30,6 +30,8 @@ type MassActionsPanelProps = {
   actions?: MassAction[];
   /** Пункты меню «Ещё» */
   moreActions?: MassAction[];
+  /** Текстовая кнопка снятия выбора вместо иконки закрытия. */
+  clearLabel?: string;
   dataTid?: string;
 };
 
@@ -48,6 +50,7 @@ export function MassActionsPanel({
   onSelectAll,
   actions = [],
   moreActions = [],
+  clearLabel,
   dataTid = 'bulk-actions',
 }: MassActionsPanelProps) {
   const role = useCurrentRole();
@@ -102,6 +105,12 @@ export function MassActionsPanel({
             sx={barButtonSx}
           >
             Выбрать всех
+          </Button>
+        )}
+
+        {clearLabel && (
+          <Button color='inherit' onClick={onClear} sx={barButtonSx}>
+            {clearLabel}
           </Button>
         )}
 
@@ -183,15 +192,18 @@ export function MassActionsPanel({
           >
             Выбрано: {count}
           </Typography>
-          <IconButton
-            size='small'
-            color='inherit'
-            aria-label='Снять выбор'
-            onClick={onClear}
-            sx={{ '&:hover': { bgcolor: BAR_HOVER } }}
-          >
-            <Close fontSize='small' />
-          </IconButton>
+
+          {!clearLabel && (
+            <IconButton
+              size='small'
+              color='inherit'
+              aria-label='Снять выбор'
+              onClick={onClear}
+              sx={{ '&:hover': { bgcolor: BAR_HOVER } }}
+            >
+              <Close fontSize='small' />
+            </IconButton>
+          )}
         </Box>
       </Box>
     </Box>
