@@ -10,6 +10,11 @@ type AdminUserResponse = Omit<AdminUser, 'avatarUrl'> & {
   avatar?: string | null;
 };
 
+type AdminUsersResponse = {
+  count: number;
+  result: AdminUserResponse[];
+};
+
 function normalizeAdminUser(data: AdminUserResponse): AdminUser {
   const { avatar, ...rest } = data;
 
@@ -31,13 +36,13 @@ export class AdminApi {
     payload: AdminUsersRequest,
     signal?: AbortSignal
   ): Promise<AdminUser[]> => {
-    const { data } = await this.http.post<AdminUserResponse[]>(
+    const { data } = await this.http.post<AdminUsersResponse>(
       '/admin/get_users',
       payload,
       { signal }
     );
 
-    return data.map(normalizeAdminUser);
+    return data.result.map(normalizeAdminUser);
   };
 
   /** Принять пользователя: меняет роль. */

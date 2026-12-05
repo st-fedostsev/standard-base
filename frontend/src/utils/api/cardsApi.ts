@@ -1,5 +1,6 @@
 import type {
   CardCategory,
+  CardListResponse,
   CardResponse,
   CardVisibility,
   CreateCardRequest,
@@ -26,9 +27,9 @@ export class CardsApi {
   getList = async (
     payload: GetCardsRequest,
     signal?: AbortSignal
-  ): Promise<CardResponse[]> => {
-    const { data } = await this.http.post<CardResponse[]>(
-      '/cards/get',
+  ): Promise<CardListResponse> => {
+    const { data } = await this.http.post<CardListResponse>(
+      '/cards/get_cards',
       payload,
       { signal }
     );
@@ -37,9 +38,8 @@ export class CardsApi {
   };
 
   getCategories = async (signal?: AbortSignal): Promise<CardCategory[]> => {
-    // BSP-66: категории теперь отдаются POST-ручкой с пагинацией.
     const { data } = await this.http.post<CardCategory[]>(
-      '/cards/categories',
+      '/cards/get_categories',
       { limit: 100, offset: 0 },
       { signal }
     );

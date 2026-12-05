@@ -81,8 +81,9 @@ export function createModerationCardsRequest(
     created_from: toIsoDateTime(filters.created.from),
     created_to: toIsoDateTime(filters.created.to, true),
     title: filters.search.trim() || null,
-    status: 'review',
-    category: null,
+    author_ids: null,
+    statuses: ['review'],
+    categories: null,
     limit: 100,
     offset: 0,
   };

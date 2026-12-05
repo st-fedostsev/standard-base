@@ -1,4 +1,5 @@
 import { api } from '@/utils/api';
+import { useAuth } from '@/utils/hooks/useAuth';
 import {
   CARD_STATUS_LABELS,
   type CardCategory,
@@ -14,6 +15,7 @@ const NO_CATEGORIES: CardCategory[] = [];
 
 type CardsPage = {
   rows: CardRow[];
+  total: number;
 };
 
 function isCardStatus(value: string): value is CardStatus {
@@ -33,26 +35,27 @@ function toIsoDateTime(date: string, endOfDay = false): string | null {
 }
 
 function createRequest(filters: CardFilters, offset: number): GetCardsRequest {
-  const selectedStatus =
-    filters.status.length === 1 && isCardStatus(filters.status[0])
-      ? filters.status[0]
-      : null;
+  const statuses = filters.status.filter(isCardStatus);
 
   return {
     created_from: toIsoDateTime(filters.created.from),
     created_to: toIsoDateTime(filters.created.to, true),
     title: filters.search.trim() || null,
-    status: selectedStatus,
-    category: filters.category.length === 1 ? filters.category[0] : null,
+    author_ids: null,
+    statuses: statuses.length > 0 ? statuses : null,
+    categories: filters.category.length > 0 ? filters.category : null,
     limit: PAGE_SIZE,
     offset,
   };
 }
 
 export function useCardsPageData(filters: CardFilters) {
+  const { isPending: isAuthPending } = useAuth();
+
   const categoriesQuery = useQuery({
     queryKey: ['card-categories'],
     queryFn: ({ signal }) => api.Cards.getCategories(signal),
+    enabled: !isAuthPending,
     meta: {
       globalLoader: true,
     },
@@ -73,21 +76,23 @@ export function useCardsPageData(filters: CardFilters) {
 
     initialPageParam: 0,
 
+    enabled: !isAuthPending,
+
     queryFn: async ({ pageParam, signal }): Promise<CardsPage> => {
       const request = createRequest(filters, pageParam);
-      const rows = await api.Cards.getList(request, signal);
+      const { count, result } = await api.Cards.getList(request, signal);
 
-      return { rows };
+      return { rows: result, total: count };
     },
 
-    // GET /cards/get возвращает массив без общего количества.
-    // Поэтому продолжаем загрузку, пока приходит полная страница.
+    // Сервер отдаёт общий count. Продолжаем загрузку, пока не получили все.
     getNextPageParam: (lastPage, allPages) => {
-      if (lastPage.rows.length < PAGE_SIZE) {
-        return undefined;
-      }
+      const loaded = allPages.reduce(
+        (count, page) => count + page.rows.length,
+        0
+      );
 
-      return allPages.reduce((count, page) => count + page.rows.length, 0);
+      return loaded < lastPage.total ? loaded : undefined;
     },
 
     meta: {
@@ -97,6 +102,7 @@ export function useCardsPageData(filters: CardFilters) {
 
   const pages = cardsQuery.data?.pages ?? [];
   const cards = pages.flatMap((page) => page.rows);
+  const totalCount = pages[0]?.total ?? 0;
   const categories = categoriesQuery.data ?? NO_CATEGORIES;
 
   const authorsById = new Map<string, CardRow['author']>();
@@ -112,11 +118,12 @@ export function useCardsPageData(filters: CardFilters) {
     categories,
     authors: [...authorsById.values()],
 
-    // Это число уже загруженных строк, не общий count с сервера.
-    totalCount: cards.length,
+    // Общее количество карточек с сервера.
+    totalCount,
 
     hasNextPage: cardsQuery.hasNextPage ?? false,
-    isInitialLoading: cardsQuery.isPending || categoriesQuery.isPending,
+    isInitialLoading:
+      isAuthPending || cardsQuery.isPending || categoriesQuery.isPending,
     isInitialError:
       (cardsQuery.isError && cards.length === 0) || categoriesQuery.isError,
 

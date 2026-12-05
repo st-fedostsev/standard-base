@@ -51,7 +51,10 @@ export function ModerationCardsTab() {
       api.Cards.getList(createModerationCardsRequest(filters), signal),
   });
 
-  const fetchedCards = useMemo(() => cardsQuery.data ?? [], [cardsQuery.data]);
+  const fetchedCards = useMemo(
+    () => cardsQuery.data?.result ?? [],
+    [cardsQuery.data]
+  );
 
   const filterDefs = useMemo(
     () => createModerationCardFilterDefs(fetchedCards),

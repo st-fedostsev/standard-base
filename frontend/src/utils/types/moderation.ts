@@ -14,10 +14,14 @@ export type AdminUser = {
   role: Role;
   emailVerified: boolean;
   avatarUrl: string | null;
+  createdAt: string;
 };
 
 /** Тело запроса списка пользователей. */
 export type AdminUsersRequest = {
+  created_from: string | null;
+  created_to: string | null;
+  query: string | null;
   role: Role | null;
   limit: number;
   offset: number;

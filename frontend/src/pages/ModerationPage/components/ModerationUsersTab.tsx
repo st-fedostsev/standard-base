@@ -134,7 +134,17 @@ export function ModerationUsersTab() {
   const usersQuery = useQuery({
     queryKey: ['moderation-users'],
     queryFn: ({ signal }) =>
-      api.Admin.getUsers({ role: null, limit: 100, offset: 0 }, signal),
+      api.Admin.getUsers(
+        {
+          created_from: null,
+          created_to: null,
+          query: null,
+          role: null,
+          limit: 100,
+          offset: 0,
+        },
+        signal
+      ),
   });
 
   const allUsers = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
@@ -259,7 +269,10 @@ export function ModerationUsersTab() {
     },
   ];
 
-  const hasNonRoleFilters = filters.search.trim() !== '';
+  const hasNonRoleFilters =
+    filters.search.trim() !== '' ||
+    filters.created.from !== '' ||
+    filters.created.to !== '';
 
   const countLabel = hasNonRoleFilters
     ? `Найдено: ${users.length}`

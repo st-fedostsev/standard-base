@@ -105,15 +105,22 @@ export const DEFAULT_CARD_FILTERS: CardFilters = {
   },
 };
 
-/** Тело POST /cards/get — отправляется backend в snake_case. */
+/** Тело POST /cards/get_cards — отправляется backend в snake_case. */
 export type GetCardsRequest = {
   created_from?: string | null;
   created_to?: string | null;
   title?: string | null;
-  status?: CardStatus | null;
-  category?: string | null;
+  author_ids?: string[] | null;
+  statuses?: CardStatus[] | null;
+  categories?: string[] | null;
   limit: number;
   offset: number;
+};
+
+/** Ответ POST /cards/get_cards. */
+export type CardListResponse = {
+  count: number;
+  result: CardResponse[];
 };
 
 /** JSON в multipart-поле `data` при создании карточки. */
