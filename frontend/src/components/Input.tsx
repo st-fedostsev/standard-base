@@ -3,7 +3,14 @@ import { useId, useState } from 'react';
 import { ValidationContainer } from '@/components/containers/ValidationContainer';
 import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
-import { IconButton, InputAdornment, TextField } from '@mui/material';
+import {
+  IconButton,
+  InputAdornment,
+  TextField,
+  Typography,
+  type SxProps,
+  type Theme,
+} from '@mui/material';
 
 export type InputProps = {
   /** Подпись поля. Не задана: поле без видимой подписи, нужен ariaLabel. */
@@ -26,6 +33,12 @@ export type InputProps = {
   /** Мягкий лимит символов. Ввод и вставка обрезаются, под полем виден счётчик. */
   maxLength?: number;
   autoFocus?: boolean;
+  /** Только для чтения: значение нельзя изменить, но поле остаётся активным. */
+  readOnly?: boolean;
+  /** Положение подписи: внутри рамки или отдельной строкой над полем. */
+  labelPlacement?: 'floating' | 'above';
+  size?: 'small' | 'medium';
+  sx?: SxProps<Theme>;
 };
 
 export function Input({
@@ -46,6 +59,10 @@ export function Input({
   maxRows,
   maxLength,
   autoFocus = false,
+  readOnly = false,
+  labelPlacement = 'floating',
+  size = 'small',
+  sx,
 }: InputProps) {
   const id = useId();
   const errorId = `${id}-error`;
@@ -55,6 +72,7 @@ export function Input({
 
   const isPassword = type === 'password';
   const inputType = isPassword && showPassword ? 'text' : type;
+  const isLabelAbove = labelPlacement === 'above' && Boolean(label);
   const isAtLimit = maxLength !== undefined && value.length >= maxLength;
   const showCounter =
     maxLength !== undefined && (isFocused || value.length > 0);
@@ -70,11 +88,29 @@ export function Input({
       counter={counter}
       counterColor={isAtLimit ? 'warning.main' : 'text.secondary'}
     >
+      {isLabelAbove && (
+        <Typography
+          component='label'
+          htmlFor={id}
+          sx={{
+            display: 'block',
+            mb: 0.75,
+            color: 'text.secondary',
+            fontSize: '0.875rem',
+            fontWeight: 500,
+            lineHeight: '20px',
+          }}
+        >
+          {label}
+        </Typography>
+      )}
+
       <TextField
         id={id}
         fullWidth
-        size='small'
-        label={label}
+        size={size}
+        label={isLabelAbove ? undefined : label}
+        sx={sx}
         name={name}
         type={inputType}
         value={value}
@@ -95,6 +131,7 @@ export function Input({
             'aria-describedby': describedBy,
             'aria-label': ariaLabel,
             maxLength,
+            readOnly,
           },
           input: {
             endAdornment: isPassword ? (

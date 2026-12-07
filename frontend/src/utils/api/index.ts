@@ -2,6 +2,7 @@ import { AdminApi } from '@/utils/api/adminApi';
 import { AuthApi } from '@/utils/api/authApi';
 import { CardsApi } from '@/utils/api/cardsApi';
 import { createHttpClient } from '@/utils/api/client';
+import { ProfileApi } from '@/utils/api/profileApi';
 import type { AxiosInstance } from 'axios';
 
 import { NotificationsApi } from './notificationsApi';
@@ -26,12 +27,14 @@ export default class Api {
   public readonly Notifications: NotificationsApi;
   public readonly Cards: CardsApi;
   public readonly Admin: AdminApi;
+  public readonly Profile: ProfileApi;
 
   constructor(http: AxiosInstance = createHttpClient()) {
     this.Auth = new AuthApi(http);
     this.Notifications = new NotificationsApi(http);
     this.Cards = new CardsApi(http);
     this.Admin = new AdminApi(http);
+    this.Profile = new ProfileApi(http);
   }
 }
 

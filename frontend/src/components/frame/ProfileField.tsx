@@ -1,0 +1,99 @@
+import { Input } from '@/components/Input';
+import { Box, Button } from '@mui/material';
+
+type ProfileFieldProps = {
+  label: string;
+  name?: string;
+  value: string;
+  onChange?: (value: string) => void;
+  type?: 'text' | 'email';
+  autoComplete?: string;
+  required?: boolean;
+  readOnly?: boolean;
+  errorText?: string;
+  helperText?: string;
+  action?: {
+    label: string;
+    onClick: () => void;
+  };
+};
+
+export function ProfileField({
+  label,
+  name,
+  value,
+  onChange,
+  type = 'text',
+  autoComplete,
+  required = false,
+  readOnly = false,
+  errorText,
+  helperText,
+  action,
+}: ProfileFieldProps) {
+  return (
+    <Box>
+      <Input
+        label={label}
+        labelPlacement='above'
+        size='medium'
+        name={name}
+        type={type}
+        value={value}
+        onChange={onChange ?? (() => undefined)}
+        autoComplete={autoComplete}
+        required={required}
+        readOnly={readOnly}
+        errorText={errorText}
+        helperText={helperText}
+        sx={{
+          '& .MuiOutlinedInput-root': {
+            minHeight: 44,
+            borderRadius: '4px',
+            bgcolor: readOnly ? '#D9D9D9' : 'background.paper',
+            fontSize: '16px',
+            '& .MuiOutlinedInput-notchedOutline': {
+              borderColor: readOnly ? '#BDBDBD' : undefined,
+            },
+            '&:hover .MuiOutlinedInput-notchedOutline': {
+              borderColor: readOnly ? '#BDBDBD' : undefined,
+            },
+            '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+              borderColor: readOnly ? '#BDBDBD' : undefined,
+            },
+            '& .MuiInputBase-input': {
+              cursor: readOnly ? 'default' : 'text',
+            },
+          },
+          '& .MuiOutlinedInput-input': {
+            padding: '10px 14px',
+            fontSize: '16px',
+          },
+        }}
+      />
+
+      {action && (
+        <Button
+          type='button'
+          variant='text'
+          onClick={action.onClick}
+          sx={{
+            mt: 0.5,
+            p: 0,
+            minWidth: 0,
+            justifyContent: 'flex-start',
+            fontSize: '16px',
+            fontWeight: 400,
+            lineHeight: '24px',
+            '&:hover': {
+              bgcolor: 'transparent',
+              textDecoration: 'underline',
+            },
+          }}
+        >
+          {action.label}
+        </Button>
+      )}
+    </Box>
+  );
+}

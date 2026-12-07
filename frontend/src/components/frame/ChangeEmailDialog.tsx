@@ -1,0 +1,185 @@
+import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+
+import { Input } from '@/components/Input';
+import { useToast } from '@/components/Toast';
+import { api } from '@/utils/api';
+import { getApiErrorMessage } from '@/utils/api/errors';
+import { useAuth } from '@/utils/hooks/useAuth';
+import {
+  Alert,
+  Box,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+} from '@mui/material';
+
+import { CodeConfirmDialog } from './CodeConfirmDialog';
+import { getEmailError } from './validation';
+
+type ChangeEmailDialogProps = {
+  currentEmail: string;
+  onClose: () => void;
+};
+
+export function ChangeEmailDialog({
+  currentEmail,
+  onClose,
+}: ChangeEmailDialogProps) {
+  const navigate = useNavigate();
+  const { logout } = useAuth();
+  const { showToast } = useToast();
+
+  const [email, setEmail] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  const [requestPending, setRequestPending] = useState(false);
+  const [requestError, setRequestError] = useState<string | null>(null);
+
+  const [codeId, setCodeId] = useState<string | null>(null);
+  const [codePending, setCodePending] = useState(false);
+  const [codeError, setCodeError] = useState<string | null>(null);
+
+  const emailError = submitted ? getEmailError(email) : null;
+
+  const closeDialog = () => {
+    if (!requestPending && !codePending) {
+      onClose();
+    }
+  };
+
+  const handleRequest = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (requestPending || codeId) return;
+
+    setSubmitted(true);
+
+    const validationError = getEmailError(email);
+
+    if (validationError) return;
+
+    const nextEmail = email.trim();
+
+    if (nextEmail.toLowerCase() === currentEmail.trim().toLowerCase()) {
+      setRequestError('Новая почта совпадает с текущей');
+      return;
+    }
+
+    setRequestError(null);
+    setRequestPending(true);
+
+    try {
+      const response = await api.Profile.changeEmail({
+        new_email: nextEmail,
+      });
+
+      if (typeof response?.codeId !== 'string' || !response.codeId) {
+        throw new Error('Сервер не вернул code_id');
+      }
+
+      setCodeId(response.codeId);
+      setCodeError(null);
+    } catch (error) {
+      setRequestError(
+        getApiErrorMessage(
+          error,
+          'Не удалось изменить почту. Проверьте данные и попробуйте снова.'
+        )
+      );
+    } finally {
+      setRequestPending(false);
+    }
+  };
+
+  const handleConfirm = async (code: string) => {
+    if (!codeId || codePending) return;
+
+    setCodeError(null);
+    setCodePending(true);
+
+    try {
+      await api.Auth.checkCode({ code_id: codeId, code_otp: code });
+
+      showToast({
+        message: 'Почта изменена. Войдите с новыми данными.',
+        use: 'success',
+      });
+
+      // Смена почты увеличивает credential_updates и отзывает текущий токен.
+      await logout();
+      onClose();
+      navigate('/login', { replace: true });
+    } catch (error) {
+      setCodeError(
+        getApiErrorMessage(
+          error,
+          'Не удалось подтвердить код. Попробуйте снова.'
+        )
+      );
+    } finally {
+      setCodePending(false);
+    }
+  };
+
+  if (codeId !== null) {
+    return (
+      <CodeConfirmDialog
+        title='Подтверждение почты'
+        description={`Введите шестизначный код, отправленный на текущую почту ${currentEmail}.`}
+        pending={codePending}
+        error={codeError}
+        onClose={closeDialog}
+        onSubmit={(code) => void handleConfirm(code)}
+      />
+    );
+  }
+
+  return (
+    <Dialog
+      open
+      onClose={closeDialog}
+      fullWidth
+      maxWidth='xs'
+      aria-labelledby='change-email-title'
+    >
+      <Box component='form' onSubmit={handleRequest}>
+        <DialogTitle id='change-email-title'>Изменение почты</DialogTitle>
+
+        <DialogContent>
+          <Input
+            label='Новая почта'
+            name='email'
+            type='email'
+            value={email}
+            onChange={(value) => {
+              setEmail(value);
+              setRequestError(null);
+            }}
+            autoComplete='email'
+            errorText={emailError ?? undefined}
+            required
+            disabled={requestPending}
+          />
+
+          {requestError && (
+            <Alert severity='error' sx={{ mt: 2 }}>
+              {requestError}
+            </Alert>
+          )}
+        </DialogContent>
+
+        <DialogActions>
+          <Button onClick={closeDialog} disabled={requestPending}>
+            Отмена
+          </Button>
+
+          <Button type='submit' variant='contained' disabled={requestPending}>
+            {requestPending ? 'Отправка...' : 'Отправить код'}
+          </Button>
+        </DialogActions>
+      </Box>
+    </Dialog>
+  );
+}

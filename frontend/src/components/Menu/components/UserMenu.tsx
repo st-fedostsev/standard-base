@@ -216,6 +216,17 @@ export function UserMenu({ rail, expanded, popupWidth }: UserMenuProps) {
             <Divider key='divider' sx={menuDividerSx} />,
 
             <MenuItem
+              key='profile'
+              sx={menuItemSx}
+              onClick={() => {
+                setIsOpen(false);
+                navigate('/profile');
+              }}
+            >
+              Личный кабинет
+            </MenuItem>,
+
+            <MenuItem
               key='logout'
               sx={menuItemSx}
               disabled={logoutPending}
