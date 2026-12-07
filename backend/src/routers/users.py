@@ -429,7 +429,7 @@ async def accept_invite(
         return Message(msg='Ссылка недействительна или срок её действия истек')
     
     now = datetime.now(timezone.utc)
-    if (now - code.created_at) >= timedelta(minutes=INVIDE_CODE_VALID_FOR):
+    if (now - code.created_at) >= timedelta(hours=INVIDE_CODE_VALID_FOR):
         session.delete(code)
         session.commit()
         response.status_code = 404
@@ -441,6 +441,7 @@ async def accept_invite(
         patronymic=accept_invite_data.patronymic,
         role=code.role,
         email=code.email,
+        email_verified=True,
         password_hash=pwd_context.hash(accept_invite_data.password)
     )
 
