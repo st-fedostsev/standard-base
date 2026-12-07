@@ -49,7 +49,12 @@ export function CardsPage() {
   const canSelect = hasAccess(role, [ROLES.Author, ROLES.Admin]);
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const filters = useMemo(() => parseCardFilters(searchParams), [searchParams]);
+  const filters = useMemo(() => {
+    const parsed = parseCardFilters(searchParams);
+
+    // «Доступ» — админский фильтр, из URL у остальных ролей его игнорируем.
+    return role === ROLES.Admin ? parsed : { ...parsed, visibility: [] };
+  }, [searchParams, role]);
   const [selection, setSelection] =
     useState<TableSelection>(createEmptySelection);
   const [addCardOpen, setAddCardOpen] = useState(false);
