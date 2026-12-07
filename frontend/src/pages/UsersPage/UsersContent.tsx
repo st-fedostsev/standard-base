@@ -261,23 +261,27 @@ export function UsersContent() {
               ]}
             />
           )}
-          kebabMenu={(item) => [
-            {
-              id: 'change-user-role',
-              label: 'Изменить роль',
-              icon: EditOutlined,
-              disabled: updateRoleMutation.isPending || item.id === user?.id,
-              onClick: () => setRoleUser(item),
-            },
-            {
-              id: 'delete-user',
-              label: 'Удалить',
-              icon: DeleteOutlined,
-              danger: true,
-              disabled: deleteMutation.isPending || item.id === user?.id,
-              onClick: () => setDeleteTargets([item]),
-            },
-          ]}
+          kebabMenu={(item) =>
+            item.id === user?.id
+              ? []
+              : [
+                  {
+                    id: 'change-user-role',
+                    label: 'Изменить роль',
+                    icon: EditOutlined,
+                    disabled: updateRoleMutation.isPending,
+                    onClick: () => setRoleUser(item),
+                  },
+                  {
+                    id: 'delete-user',
+                    label: 'Удалить',
+                    icon: DeleteOutlined,
+                    danger: true,
+                    disabled: deleteMutation.isPending,
+                    onClick: () => setDeleteTargets([item]),
+                  },
+                ]
+          }
           empty={emptyState}
         />
       </PageLayout>
