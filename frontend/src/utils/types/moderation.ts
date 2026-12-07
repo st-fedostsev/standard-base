@@ -27,10 +27,21 @@ export type AdminUsersRequest = {
   offset: number;
 };
 
+/** Страница пользователей с общим количеством совпадений. */
+export type AdminUsersPage = {
+  count: number;
+  users: AdminUser[];
+};
+
 /** Тело запроса смены роли пользователя. */
 export type AdminUpdateUserRequest = {
   id: string;
   role: Role;
+};
+
+/** Тело запроса массового удаления пользователей. */
+export type AdminDeleteUsersRequest = {
+  ids: string[];
 };
 
 /**

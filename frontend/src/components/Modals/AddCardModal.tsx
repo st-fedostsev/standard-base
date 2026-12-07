@@ -8,6 +8,7 @@ import { FormSection } from '@/components/Modals/FormSection';
 import { ModalLayout } from '@/components/Modals/ModalLayout';
 import { SwitchField } from '@/components/Modals/SwitchField';
 import { Toggle, type ToggleOption } from '@/components/Modals/Toggle';
+import { NonModalSelect } from '@/components/NonModalSelect';
 import { useToast, type ToastOptions } from '@/components/Toast';
 import { TruncatedText } from '@/components/TruncatedText';
 import type {
@@ -25,7 +26,6 @@ import {
   FormHelperText,
   InputLabel,
   MenuItem,
-  Select,
   Stack,
   Typography,
 } from '@mui/material';
@@ -556,7 +556,7 @@ export function AddCardModal({
             >
               <InputLabel id='add-card-category-label'>Категория</InputLabel>
 
-              <Select<string>
+              <NonModalSelect<string>
                 labelId='add-card-category-label'
                 label='Категория'
                 name='categoryId'
@@ -581,7 +581,7 @@ export function AddCardModal({
                     {category.name}
                   </MenuItem>
                 ))}
-              </Select>
+              </NonModalSelect>
 
               {errors.categoryId && (
                 <FormHelperText>{errors.categoryId}</FormHelperText>

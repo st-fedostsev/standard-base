@@ -9,6 +9,18 @@ export function toIsoDate(date: Date): string {
   ].join('-');
 }
 
+/**
+ * YYYY-MM-DD → ISO-строка с таймзоной для серверных фильтров. Для конечной даты
+ * берём конец дня, чтобы она входила в диапазон.
+ */
+export function toIsoDateTime(date: string, endOfDay = false): string | null {
+  if (!date) {
+    return null;
+  }
+
+  return `${date}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}Z`;
+}
+
 /** Строго разбирает YYYY-MM-DD как локальную дату. */
 export function fromIsoDate(value: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);

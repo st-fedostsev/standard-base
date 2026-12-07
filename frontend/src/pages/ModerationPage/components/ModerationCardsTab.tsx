@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import { DataTable } from '@/components/DataTable';
 import { CardTile } from '@/components/CardTile';
@@ -25,16 +26,20 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MODERATION_CARD_COLUMNS } from '../utils/moderationCardColumns';
 import {
   DEFAULT_MODERATION_CARD_FILTERS,
+  applyModerationCardFilters,
   createModerationCardFilterDefs,
   createModerationCardsRequest,
+  parseModerationCardFilters,
   type ModerationCardFilters,
 } from '../utils/moderationCardFilters';
 
 export function ModerationCardsTab() {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
-  const [filters, setFilters] = useState<ModerationCardFilters>(
-    DEFAULT_MODERATION_CARD_FILTERS
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filters = useMemo(
+    () => parseModerationCardFilters(searchParams),
+    [searchParams]
   );
   const [selection, setSelection] =
     useState<TableSelection>(createEmptySelection);
@@ -84,7 +89,9 @@ export function ModerationCardsTab() {
   );
 
   const changeFilters = (next: ModerationCardFilters) => {
-    setFilters(next);
+    setSearchParams((prev) => applyModerationCardFilters(prev, next), {
+      replace: true,
+    });
     setSelection(createEmptySelection());
   };
 

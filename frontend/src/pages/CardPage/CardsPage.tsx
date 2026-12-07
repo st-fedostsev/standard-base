@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import { PageLayout } from '@/App/PageLayout';
 import { CardTile } from '@/components/CardTile';
@@ -37,6 +38,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { createCardColumns } from './utils/cardColumns';
 import { createCardFilterDefs } from './utils/cardFilterDefs';
+import { applyCardFilters, parseCardFilters } from './utils/cardFiltersUrl';
 import { filterCards } from './utils/filterCards';
 import { useCardsPageData } from './utils/useCardsPageData';
 
@@ -46,7 +48,8 @@ export function CardsPage() {
   const role = useCurrentRole();
   const canSelect = hasAccess(role, [ROLES.Author, ROLES.Admin]);
 
-  const [filters, setFilters] = useState<CardFilters>(DEFAULT_CARD_FILTERS);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filters = useMemo(() => parseCardFilters(searchParams), [searchParams]);
   const [selection, setSelection] =
     useState<TableSelection>(createEmptySelection);
   const [addCardOpen, setAddCardOpen] = useState(false);
@@ -75,7 +78,9 @@ export function CardsPage() {
   type CardRowData = (typeof rows)[number];
 
   const changeFilters = (next: CardFilters) => {
-    setFilters(next);
+    setSearchParams((prev) => applyCardFilters(prev, next), {
+      replace: true,
+    });
     setSelection(createEmptySelection());
   };
 

@@ -18,6 +18,13 @@ import {
   Typography,
 } from '@mui/material';
 
+import {
+  NON_MODAL_BACKDROP_SX,
+  NON_MODAL_PAPER_PROPS,
+  NON_MODAL_ROOT_PROPS,
+  useDismissOnOutsidePointer,
+} from './nonModal';
+
 export type MassAction = ActionItem;
 
 type MassActionsPanelProps = {
@@ -30,6 +37,8 @@ type MassActionsPanelProps = {
   actions?: MassAction[];
   /** Пункты меню «Ещё» */
   moreActions?: MassAction[];
+  /** Текстовая кнопка снятия выбора вместо иконки закрытия. */
+  clearLabel?: string;
   dataTid?: string;
 };
 
@@ -48,10 +57,17 @@ export function MassActionsPanel({
   onSelectAll,
   actions = [],
   moreActions = [],
+  clearLabel,
   dataTid = 'bulk-actions',
 }: MassActionsPanelProps) {
   const role = useCurrentRole();
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
+
+  useDismissOnOutsidePointer({
+    open: Boolean(moreAnchor),
+    onClose: () => setMoreAnchor(null),
+    anchorEl: moreAnchor,
+  });
 
   if (count === 0) return null;
 
@@ -105,6 +121,12 @@ export function MassActionsPanel({
           </Button>
         )}
 
+        {clearLabel && (
+          <Button color='inherit' onClick={onClear} sx={barButtonSx}>
+            {clearLabel}
+          </Button>
+        )}
+
         {visibleActions.map((action) => {
           const Icon = action.icon;
           return (
@@ -140,8 +162,15 @@ export function MassActionsPanel({
               anchorEl={moreAnchor}
               open={Boolean(moreAnchor)}
               onClose={() => setMoreAnchor(null)}
+              disableScrollLock
+              transitionDuration={0}
               anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
               transformOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+              slotProps={{
+                root: NON_MODAL_ROOT_PROPS,
+                backdrop: { sx: NON_MODAL_BACKDROP_SX },
+                paper: NON_MODAL_PAPER_PROPS,
+              }}
             >
               {visibleMore.map((action) => {
                 const Icon = action.icon;
@@ -183,15 +212,18 @@ export function MassActionsPanel({
           >
             Выбрано: {count}
           </Typography>
-          <IconButton
-            size='small'
-            color='inherit'
-            aria-label='Снять выбор'
-            onClick={onClear}
-            sx={{ '&:hover': { bgcolor: BAR_HOVER } }}
-          >
-            <Close fontSize='small' />
-          </IconButton>
+
+          {!clearLabel && (
+            <IconButton
+              size='small'
+              color='inherit'
+              aria-label='Снять выбор'
+              onClick={onClear}
+              sx={{ '&:hover': { bgcolor: BAR_HOVER } }}
+            >
+              <Close fontSize='small' />
+            </IconButton>
+          )}
         </Box>
       </Box>
     </Box>

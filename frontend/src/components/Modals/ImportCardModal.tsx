@@ -3,17 +3,11 @@ import { useState, type FormEvent } from 'react';
 import { FileUpload } from '@/components/Modals/FileUpload';
 import { ModalLayout } from '@/components/Modals/ModalLayout';
 import { Toggle, type ToggleOption } from '@/components/Modals/Toggle';
+import { NonModalTextFieldSelect } from '@/components/NonModalSelect';
 import { useToast } from '@/components/Toast/useToast';
 import { api } from '@/utils/api';
 import type { CardCategory, CardVisibility } from '@/utils/types/cards';
-import {
-  Alert,
-  Box,
-  Button,
-  MenuItem,
-  TextField,
-  Typography,
-} from '@mui/material';
+import { Alert, Box, Button, MenuItem, Typography } from '@mui/material';
 
 type ImportCardModalProps = {
   open: boolean;
@@ -125,10 +119,9 @@ export function ImportCardModal({
         id='import-card-form'
         onSubmit={(event) => void handleSubmit(event)}
       >
-        <TextField
+        <NonModalTextFieldSelect
           fullWidth
           size='small'
-          select
           label='Категория'
           value={categoryId}
           onChange={(event) => setCategoryId(event.target.value)}
@@ -138,7 +131,7 @@ export function ImportCardModal({
               {category.name}
             </MenuItem>
           ))}
-        </TextField>
+        </NonModalTextFieldSelect>
 
         <Box sx={{ mt: 2 }}>
           <Typography

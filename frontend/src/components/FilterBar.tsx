@@ -1,8 +1,9 @@
-import { Fragment } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 import { DateRangeField } from '@/components/DateRangeField';
 import fieldStyles from '@/components/FilterField.module.css';
 import { MultiSelectField } from '@/components/MultiSelectField';
+import { NonModalTextFieldSelect } from '@/components/NonModalSelect';
 import { PermissionGuard } from '@/components/PermissionGuard';
 import { SearchInput } from '@/components/SearchInput';
 import {
@@ -14,7 +15,7 @@ import {
   type FilterValues,
 } from '@/utils/types/filters';
 import CancelOutlined from '@mui/icons-material/CancelOutlined';
-import { Box, Button, MenuItem, TextField, Typography } from '@mui/material';
+import { Box, Button, MenuItem, Typography } from '@mui/material';
 
 import { fieldSx } from './fieldSx';
 
@@ -62,10 +63,22 @@ export function FilterBar<T extends FilterValues>({
   onChange,
   dataTid = 'filter-bar',
 }: FilterBarProps<T>) {
+  const [resetVersion, setResetVersion] = useState(0);
+  const valueRef = useRef(value);
+
+  useEffect(() => {
+    valueRef.current = value;
+  }, [value]);
+
   const read = (key: string) => value[key];
 
   const set = (key: string, next: FilterValue) => {
-    onChange({ ...value, [key]: next } as T);
+    // Debounced search и другие фильтры могут меняться почти одновременно.
+    // Собираем новое значение из последнего известного, а не из value рендера.
+    const nextValue = { ...valueRef.current, [key]: next } as T;
+
+    valueRef.current = nextValue;
+    onChange(nextValue);
   };
 
   const renderField = (def: FilterDef) => {
@@ -93,8 +106,7 @@ export function FilterBar<T extends FilterValues>({
 
       case 'select':
         return (
-          <TextField
-            select
+          <NonModalTextFieldSelect
             sx={{
               ...fieldSx,
             }}
@@ -111,7 +123,7 @@ export function FilterBar<T extends FilterValues>({
                 {option.label}
               </MenuItem>
             ))}
-          </TextField>
+          </NonModalTextFieldSelect>
         );
 
       case 'multiselect':
@@ -206,7 +218,7 @@ export function FilterBar<T extends FilterValues>({
           );
 
           return (
-            <Fragment key={def.key}>
+            <Fragment key={`${def.key}-${resetVersion}`}>
               {def.roles ? (
                 <PermissionGuard allowed={def.roles}>{field}</PermissionGuard>
               ) : (
@@ -221,7 +233,11 @@ export function FilterBar<T extends FilterValues>({
             variant='text'
             color='inherit'
             startIcon={<CancelOutlined fontSize='small' />}
-            onClick={() => onChange(defaults)}
+            onClick={() => {
+              valueRef.current = defaults;
+              setResetVersion((version) => version + 1);
+              onChange(defaults);
+            }}
             sx={{
               maxWidth: '100%',
               alignSelf: 'center',

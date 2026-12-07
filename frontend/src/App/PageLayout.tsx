@@ -43,11 +43,16 @@ export function PageLayout({
   isEmpty = false,
   emptyState,
 }: PageLayoutProps) {
+  const isStateView = isLoading || isError || (isEmpty && emptyState != null);
+
   return (
     <Box
       sx={{
         width: '100%',
         minWidth: 0,
+        flexGrow: 1,
+        display: 'flex',
+        flexDirection: 'column',
         containerType: 'inline-size',
         containerName: 'page-layout',
       }}
@@ -158,7 +163,18 @@ export function PageLayout({
       {filters != null && <Box sx={{ mt: 3, minWidth: 0 }}>{filters}</Box>}
 
       {/* Состояние меняется только в содержимом страницы. */}
-      <Box sx={{ mt: 3, minWidth: 0 }}>
+      <Box
+        sx={{
+          mt: 3,
+          minWidth: 0,
+          ...(isStateView && {
+            flexGrow: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+          }),
+        }}
+      >
         {isLoading ? (
           <Box
             role='status'

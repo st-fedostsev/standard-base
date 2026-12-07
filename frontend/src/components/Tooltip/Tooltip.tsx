@@ -77,8 +77,8 @@ export function Tooltip({
         tooltip: {
           sx: {
             maxWidth: 360,
-            px: 1.5,
-            py: 1,
+            px: 2,
+            py: 2.5,
             bgcolor: 'background.paper',
             color: 'text.primary',
             borderRadius: 1,
