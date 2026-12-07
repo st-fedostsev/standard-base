@@ -1,7 +1,12 @@
 import { useState, type FormEvent } from 'react';
 
 import { Input } from '@/components/Input';
+import { useToast } from '@/components/Toast';
+import { api } from '@/utils/api';
+import { getApiErrorMessage } from '@/utils/api/errors';
+import { useAuth } from '@/utils/hooks/useAuth';
 import {
+  Alert,
   Box,
   Button,
   Dialog,
@@ -18,21 +23,17 @@ import {
 
 type ChangeNameDialogProps = {
   values: ProfileNameValues;
-  onApply: (values: ProfileNameValues) => void;
   onClose: () => void;
 };
 
-/**
- * Редактор ФИО: меняет значения формы, сохранение подтверждается кнопкой на
- * странице.
- */
-export function ChangeNameDialog({
-  values,
-  onApply,
-  onClose,
-}: ChangeNameDialogProps) {
+export function ChangeNameDialog({ values, onClose }: ChangeNameDialogProps) {
+  const { refreshUser } = useAuth();
+  const { showToast } = useToast();
+
   const [formValues, setFormValues] = useState<ProfileNameValues>(values);
   const [submitted, setSubmitted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [requestError, setRequestError] = useState<string | null>(null);
 
   const errors: ProfileNameErrors = submitted
     ? validateProfileName(formValues)
@@ -40,32 +41,60 @@ export function ChangeNameDialog({
 
   const updateField = (key: keyof ProfileNameValues, value: string) => {
     setFormValues((previous) => ({ ...previous, [key]: value }));
+    setRequestError(null);
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const closeDialog = () => {
+    if (!saving) {
+      onClose();
+    }
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
+    if (saving) return;
 
     setSubmitted(true);
 
     if (Object.keys(validateProfileName(formValues)).length > 0) return;
 
-    onApply({
+    const nextValues: ProfileNameValues = {
       lastName: formValues.lastName.trim(),
       firstName: formValues.firstName.trim(),
       patronymic: formValues.patronymic.trim(),
-    });
-    onClose();
+    };
+
+    setRequestError(null);
+    setSaving(true);
+
+    try {
+      await api.Profile.changeName({
+        last_name: nextValues.lastName,
+        first_name: nextValues.firstName,
+        patronymic: nextValues.patronymic,
+      });
+
+      showToast({ message: 'Данные сохранены', use: 'success' });
+
+      await refreshUser();
+      setSaving(false);
+      onClose();
+    } catch (error) {
+      setSaving(false);
+      setRequestError(getApiErrorMessage(error, 'Не удалось сохранить данные'));
+    }
   };
 
   return (
     <Dialog
       open
-      onClose={onClose}
+      onClose={closeDialog}
       fullWidth
       maxWidth='xs'
       aria-labelledby='change-name-title'
     >
-      <Box component='form' onSubmit={handleSubmit}>
+      <Box component='form' onSubmit={handleSubmit} noValidate>
         <DialogTitle id='change-name-title'>Изменение ФИО</DialogTitle>
 
         <DialogContent>
@@ -84,6 +113,7 @@ export function ChangeNameDialog({
               autoComplete='family-name'
               errorText={errors.lastName}
               required
+              disabled={saving}
             />
 
             <Input
@@ -94,6 +124,7 @@ export function ChangeNameDialog({
               autoComplete='given-name'
               errorText={errors.firstName}
               required
+              disabled={saving}
             />
 
             <Input
@@ -103,15 +134,20 @@ export function ChangeNameDialog({
               onChange={(value) => updateField('patronymic', value)}
               autoComplete='additional-name'
               errorText={errors.patronymic}
+              disabled={saving}
             />
+
+            {requestError && <Alert severity='error'>{requestError}</Alert>}
           </Box>
         </DialogContent>
 
         <DialogActions>
-          <Button onClick={onClose}>Отмена</Button>
+          <Button onClick={closeDialog} disabled={saving}>
+            Отмена
+          </Button>
 
-          <Button type='submit' variant='contained'>
-            Применить
+          <Button type='submit' variant='contained' disabled={saving}>
+            {saving ? 'Сохранение...' : 'Применить'}
           </Button>
         </DialogActions>
       </Box>

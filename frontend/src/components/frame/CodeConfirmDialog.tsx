@@ -54,7 +54,7 @@ export function CodeConfirmDialog({
       maxWidth='xs'
       aria-labelledby={titleId}
     >
-      <Box component='form' onSubmit={handleSubmit}>
+      <Box component='form' onSubmit={handleSubmit} noValidate>
         <DialogTitle id={titleId}>{title}</DialogTitle>
 
         <DialogContent>

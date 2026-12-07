@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type MouseEvent } from 'react';
 
 import { ValidationContainer } from '@/components/containers/ValidationContainer';
 import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
@@ -132,6 +132,16 @@ export function Input({
             'aria-label': ariaLabel,
             maxLength,
             readOnly,
+            tabIndex: readOnly ? -1 : undefined,
+            onMouseUp: readOnly
+              ? (event: MouseEvent<HTMLInputElement>) => {
+                  const input = event.currentTarget;
+
+                  if (input.selectionStart === input.selectionEnd) {
+                    input.blur();
+                  }
+                }
+              : undefined,
           },
           input: {
             endAdornment: isPassword ? (

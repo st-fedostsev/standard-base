@@ -144,7 +144,7 @@ export function ChangeEmailDialog({
       maxWidth='xs'
       aria-labelledby='change-email-title'
     >
-      <Box component='form' onSubmit={handleRequest}>
+      <Box component='form' onSubmit={handleRequest} noValidate>
         <DialogTitle id='change-email-title'>Изменение почты</DialogTitle>
 
         <DialogContent>

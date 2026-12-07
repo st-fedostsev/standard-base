@@ -36,10 +36,7 @@ export function ProfilePage() {
   return (
     <PageLayout title='Личный кабинет'>
       <ProfileFrame avatar={<ProfileAvatar user={user} />}>
-        <ProfileForm
-          key={`${user.id}:${user.lastName}:${user.firstName}:${user.patronymic ?? ''}`}
-          user={user}
-        />
+        <ProfileForm user={user} />
       </ProfileFrame>
     </PageLayout>
   );

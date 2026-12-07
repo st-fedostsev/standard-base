@@ -213,8 +213,6 @@ export function UserMenu({ rail, expanded, popupWidth }: UserMenuProps) {
       >
         {user ? (
           [
-            <Divider key='divider' sx={menuDividerSx} />,
-
             <MenuItem
               key='profile'
               sx={menuItemSx}
@@ -225,6 +223,8 @@ export function UserMenu({ rail, expanded, popupWidth }: UserMenuProps) {
             >
               Личный кабинет
             </MenuItem>,
+
+            <Divider key='divider' sx={menuDividerSx} />,
 
             <MenuItem
               key='logout'

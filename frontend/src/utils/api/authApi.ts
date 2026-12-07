@@ -86,4 +86,9 @@ export class AuthApi {
 
     return data.accessToken;
   };
+
+  /** Завершает сессию на сервере и удаляет refresh-cookie. */
+  logout = async (): Promise<void> => {
+    await this.http.post('/users/logout', undefined, { timeout: 5000 });
+  };
 }

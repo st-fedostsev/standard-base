@@ -188,8 +188,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
     await queryClient.cancelQueries();
     queryClient.clear();
 
-    // Refresh-cookie должен удалять или отзывать backend,
-    // когда появится logout endpoint.
+    try {
+      await api.Auth.logout();
+    } catch {
+      // Локальная сессия уже очищена; ошибка сети не должна блокировать выход.
+    }
   }, [queryClient]);
 
   useEffect(() => {

@@ -171,7 +171,7 @@ export function ChangePasswordDialog({ onClose }: ChangePasswordDialogProps) {
       maxWidth='xs'
       aria-labelledby='change-password-title'
     >
-      <Box component='form' onSubmit={handleRequest}>
+      <Box component='form' onSubmit={handleRequest} noValidate>
         <DialogTitle id='change-password-title'>Изменение пароля</DialogTitle>
 
         <DialogContent>

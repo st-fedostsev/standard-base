@@ -129,7 +129,9 @@ async def check_code(response: Response, code_data: CodeData, session: Session =
         refresh_token = refresh_security.create_refresh_token(subject=subject)
         response.set_cookie(
             key='refresh_token_cookie',
-            value=refresh_token
+            value=refresh_token,
+            httponly=True,
+            samesite='lax'
         )
         return TokenData(
             access_token=access_token
@@ -305,11 +307,23 @@ async def refresh_token(response: Response, credentials: JwtAuthorizationCredent
     refresh_token = refresh_security.create_refresh_token(subject=credentials.subject, expires_delta=timedelta(days=2))
     response.set_cookie(
         key='refresh_token_cookie',
-        value=refresh_token
+        value=refresh_token,
+        httponly=True,
+        samesite='lax'
     )
     return TokenData(
         access_token=access_token
     )
+
+
+@router.post(
+    '/logout',
+    summary='Выход из системы'
+)
+async def logout(response: Response):
+    response.delete_cookie('refresh_token_cookie', path='/')
+    response.delete_cookie('access_token_cookie', path='/')
+    return Message(msg='Выход выполнен')
 
 
 @router.post(

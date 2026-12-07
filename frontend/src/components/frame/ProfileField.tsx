@@ -63,6 +63,9 @@ export function ProfileField({
             },
             '& .MuiInputBase-input': {
               cursor: readOnly ? 'default' : 'text',
+              caretColor: readOnly ? 'transparent' : undefined,
+              userSelect: readOnly ? 'text' : undefined,
+              WebkitUserSelect: readOnly ? 'text' : undefined,
             },
           },
           '& .MuiOutlinedInput-input': {
