@@ -4,6 +4,8 @@ import type {
   ChangeEmailRequest,
   ChangeNameRequest,
   ChangePasswordRequest,
+  ConfirmEmailChangeRequest,
+  ConfirmEmailChangeResponse,
   ProfileCodeResponse,
   ProfileMessageResponse,
 } from '@/utils/types/profile';
@@ -33,6 +35,18 @@ export class ProfileApi {
   ): Promise<ProfileCodeResponse> => {
     const { data } = await this.http.post<ProfileCodeResponse>(
       '/users/change_email',
+      payload
+    );
+
+    return data;
+  };
+
+  /** Подтверждает текущую, затем новую почту при смене email. */
+  confirmEmailChange = async (
+    payload: ConfirmEmailChangeRequest
+  ): Promise<ConfirmEmailChangeResponse> => {
+    const { data } = await this.http.post<ConfirmEmailChangeResponse>(
+      '/users/check_code',
       payload
     );
 

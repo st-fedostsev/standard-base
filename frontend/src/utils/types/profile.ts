@@ -19,6 +19,21 @@ export type ProfileCodeResponse = {
   codeId: string;
 };
 
+/** Подтверждение кода при двухшаговой смене почты. */
+export type ConfirmEmailChangeRequest = {
+  code_id: string;
+  code_otp: string;
+};
+
+/**
+ * Первый шаг возвращает код для новой почты, второй — сообщение об успешной
+ * смене.
+ */
+export type ConfirmEmailChangeResponse = {
+  codeId?: string;
+  msg?: string;
+};
+
 /** Ответы профиля с человекочитаемым сообщением. */
 export type ProfileMessageResponse = {
   msg: string;

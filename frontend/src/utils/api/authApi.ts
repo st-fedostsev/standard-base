@@ -9,20 +9,12 @@ import type {
   RegisterResponse,
 } from '@/utils/types/auth';
 import type { CurrentUser } from '@/utils/types/user';
+import { getAvatarMimeType } from '@/utils/avatar';
 
 type CurrentUserResponse = CurrentUser & {
   avatar?: string | null;
   email?: string;
 };
-
-/** Определяет MIME загруженного аватара по началу base64. */
-function getAvatarMimeType(base64: string): string {
-  if (base64.startsWith('/9j/')) return 'image/jpeg';
-  if (base64.startsWith('iVBORw0KGgo')) return 'image/png';
-  if (base64.startsWith('UklGR')) return 'image/webp';
-
-  return 'image/jpeg';
-}
 
 /** Бэк отдаёт base64 в поле avatar, интерфейс ждёт готовый URL аватара. */
 function normalizeCurrentUser(data: CurrentUserResponse): CurrentUser {

@@ -81,19 +81,17 @@ export function ChangeNameDialog({ values, onClose }: ChangeNameDialogProps) {
     }
 
     showToast({ message: 'Данные сохранены', use: 'success' });
+    setSaving(false);
+    onClose();
 
-    try {
-      await refreshUser();
-    } catch {
+    // Обновление профиля не должно задерживать закрытие диалога.
+    void refreshUser().catch(() => {
       showToast({
         message:
           'Данные сохранены, но профиль не обновился. Перезагрузите страницу.',
         use: 'warning',
       });
-    }
-
-    setSaving(false);
-    onClose();
+    });
   };
 
   return (

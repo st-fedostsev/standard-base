@@ -6,6 +6,7 @@ import type {
   AdminUsersPage,
   AdminUsersRequest,
 } from '@/utils/types/moderation';
+import { getAvatarMimeType } from '@/utils/avatar';
 import type { AxiosInstance } from 'axios';
 
 type AdminUserResponse = Omit<AdminUser, 'avatarUrl'> & {
@@ -22,7 +23,9 @@ function normalizeAdminUser(data: AdminUserResponse): AdminUser {
 
   return {
     ...rest,
-    avatarUrl: avatar ? `data:image/jpeg;base64,${avatar}` : null,
+    avatarUrl: avatar
+      ? `data:${getAvatarMimeType(avatar)};base64,${avatar}`
+      : null,
   };
 }
 

@@ -69,18 +69,16 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
     }
 
     showToast({ message: 'Фото профиля обновлено', use: 'success' });
+    setUploading(false);
 
-    try {
-      await refreshUser();
-    } catch {
+    // Спиннер не должен ждать повторный /users/me.
+    void refreshUser().catch(() => {
       showToast({
         message:
           'Фото загружено, но профиль не обновился. Перезагрузите страницу.',
         use: 'warning',
       });
-    }
-
-    setUploading(false);
+    });
   };
 
   return (

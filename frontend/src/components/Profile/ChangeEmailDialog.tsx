@@ -37,6 +37,7 @@ export function ChangeEmailDialog({
   const [requestError, setRequestError] = useState<string | null>(null);
 
   const [codeId, setCodeId] = useState<string | null>(null);
+  const [codeStage, setCodeStage] = useState<'current' | 'new'>('current');
   const [codePending, setCodePending] = useState(false);
   const [codeError, setCodeError] = useState<string | null>(null);
 
@@ -79,6 +80,7 @@ export function ChangeEmailDialog({
       }
 
       setCodeId(response.codeId);
+      setCodeStage('current');
       setCodeError(null);
     } catch (error) {
       setRequestError(
@@ -99,7 +101,18 @@ export function ChangeEmailDialog({
     setCodePending(true);
 
     try {
-      await api.Auth.checkCode({ code_id: codeId, code_otp: code });
+      const response = await api.Profile.confirmEmailChange({
+        code_id: codeId,
+        code_otp: code,
+      });
+
+      if (response.codeId) {
+        // Старая почта подтверждена — переходим к коду на новую почту.
+        setCodeId(response.codeId);
+        setCodeStage('new');
+        setCodeError(null);
+        return;
+      }
 
       showToast({
         message: 'Почта изменена. Войдите с новыми данными.',
@@ -123,10 +136,21 @@ export function ChangeEmailDialog({
   };
 
   if (codeId !== null) {
+    const isNewEmail = codeStage === 'new';
+
     return (
       <CodeConfirmDialog
-        title='Подтверждение почты'
-        description={`Введите шестизначный код, отправленный на текущую почту ${currentEmail}.`}
+        key={codeId}
+        title={
+          isNewEmail
+            ? 'Подтверждение новой почты'
+            : 'Подтверждение текущей почты'
+        }
+        description={
+          isNewEmail
+            ? `Введите шестизначный код, отправленный на новую почту ${email.trim()}.`
+            : `Введите шестизначный код, отправленный на текущую почту ${currentEmail}.`
+        }
         pending={codePending}
         error={codeError}
         onClose={closeDialog}

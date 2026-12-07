@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Request, Depends, Security, Response, status, Cookie, UploadFile
 from sqlmodel import Session, select
+from sqlalchemy.exc import IntegrityError
 from database.session import get_session
 from models import User, AuthCode, AuthCodeType, AUTH_CODE_VALID_FOR, AUTH_CODE_MAX_TRIES, Notification
 from pwdlib import PasswordHash
@@ -9,7 +10,7 @@ from schemas.common import Message
 from auth.auth_handler import access_security, refresh_security
 from fastapi_jwt import JwtAuthorizationCredentials
 from datetime import timedelta
-from decouple import config
+from settings import COOKIE_SECURE
 import uuid
 import pyotp
 import asyncio
@@ -40,8 +41,6 @@ router = APIRouter(
 )
 
 pwd_context = PasswordHash.recommended()
-
-COOKIE_SECURE = config('environment') != 'DEV'
 MAX_AVATAR_SIZE = 5 * 1024 * 1024
 
 
@@ -88,7 +87,12 @@ async def register_user(
     '/check_code',
     summary='Проверить 2FA-код'
 )
-async def check_code(response: Response, code_data: CodeData, session: Session = Depends(get_session)):
+async def check_code(
+    response: Response,
+    code_data: CodeData,
+    session: Session = Depends(get_session),
+    notifier: EmailNotifier = Depends(get_email_notifier)
+):
     q = select(AuthCode).where(AuthCode.id == code_data.code_id) #.where(AuthCode.code_otp == code_data.code_otp)
     code = session.exec(q).first()
     if code is None:
@@ -157,12 +161,53 @@ async def check_code(response: Response, code_data: CodeData, session: Session =
             session.commit()
             response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
             return Message(msg='Срок действия кода истек')
-        user.email = code.new_data['email']
-        user.email_verified = False
+
+        new_email = code.new_data.get('email')
+        stage = code.new_data.get('stage', 'current')
+
+        if not isinstance(new_email, str) or not new_email:
+            session.delete(code)
+            session.commit()
+            response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+            return Message(msg='Некорректные данные смены почты')
+
+        q = select(User).where(User.email == new_email)
+        existing_user = session.exec(q).first()
+        if existing_user is not None and existing_user.id != user.id:
+            session.delete(code)
+            session.commit()
+            response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+            return Message(msg='Почта уже используется')
+
+        if stage != 'new':
+            # Первый шаг: старая почта подтверждена, отправляем код на новую.
+            next_code = await AuthCode.create_code_for_user(
+                session,
+                user.id,
+                AuthCodeType.email_change,
+                {'email': new_email, 'stage': 'new'}
+            )
+            asyncio.create_task(notifier.notify_code(
+                new_email,
+                'Подтверждение новой почты',
+                str(next_code.code_otp),
+                str(AUTH_CODE_VALID_FOR)
+            ))
+            return CodeIdData(code_id=next_code.id)
+
+        user.email = new_email
+        user.email_verified = True
         user.credential_updates += 1
         session.add(user)
         session.delete(code)
-        session.commit()
+
+        try:
+            session.commit()
+        except IntegrityError:
+            session.rollback()
+            response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+            return Message(msg='Почта уже используется')
+
         return Message(msg='Данные сохранены')
     elif code.auth_code_type == AuthCodeType.password_change:
         if code_timed_out:
@@ -201,6 +246,10 @@ async def change_email(
         response.status_code = status.HTTP_404_NOT_FOUND
         return Message(msg='Пользователь не найден')
     
+    if change_email_data.new_email == user.email:
+        response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+        return Message(msg='Новая почта совпадает с текущей')
+
     q = select(User).where(User.email == change_email_data.new_email)
     existing_user = session.exec(q).first()
     if existing_user is not None:
@@ -211,7 +260,7 @@ async def change_email(
         session, 
         user.id, 
         AuthCodeType.email_change, 
-        { 'email': change_email_data.new_email }
+        { 'email': change_email_data.new_email, 'stage': 'current' }
     )
 
     asyncio.create_task(notifier.notify_code(user.email, 'Изменение почты', str(code.code_otp), str(AUTH_CODE_VALID_FOR)))
@@ -306,6 +355,10 @@ async def change_avatar(
     if user is None:
         return Message(msg='Пользователь не найден')
 
+    if avatar.size is not None and avatar.size > MAX_AVATAR_SIZE:
+        response.status_code = status.HTTP_413_CONTENT_TOO_LARGE
+        return Message(msg='Файл слишком большой. Максимальный размер — 5 МБ')
+
     avatar_data = await avatar.read()
 
     if len(avatar_data) > MAX_AVATAR_SIZE:
@@ -346,14 +399,16 @@ async def refresh_token(response: Response, credentials: JwtAuthorizationCredent
     '/logout',
     summary='Выход из системы'
 )
-async def logout(response: Response):
-    response.delete_cookie(
-        'refresh_token_cookie',
-        path='/',
-        secure=COOKIE_SECURE,
-        httponly=True,
-        samesite='lax'
-    )
+async def logout(request: Request, response: Response):
+    # Без refresh-cookie запрос считается CSRF-попыткой и ничего не удаляет.
+    if request.cookies.get('refresh_token_cookie'):
+        response.delete_cookie(
+            'refresh_token_cookie',
+            path='/',
+            secure=COOKIE_SECURE,
+            httponly=True,
+            samesite='lax'
+        )
     return Message(msg='Выход выполнен')
 
 
