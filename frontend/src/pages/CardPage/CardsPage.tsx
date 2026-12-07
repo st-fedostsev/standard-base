@@ -35,7 +35,7 @@ import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import { Button, Typography } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { CARD_COLUMNS } from './utils/cardColumns';
+import { createCardColumns } from './utils/cardColumns';
 import { createCardFilterDefs } from './utils/cardFilterDefs';
 import { filterCards } from './utils/filterCards';
 import { useCardsPageData } from './utils/useCardsPageData';
@@ -107,9 +107,9 @@ export function CardsPage() {
     [categories, authors]
   );
 
-  const countLabel = hasFilters
-    ? `Найдено: ${rows.length}`
-    : `Материалов: ${totalCount}`;
+  const columns = useMemo(() => createCardColumns(role), [role]);
+
+  const countLabel = `${hasFilters ? 'Найдено' : 'Материалов'}: ${totalCount}`;
 
   const isPageEmpty =
     !isInitialLoading && !isInitialError && !hasNextPage && rows.length === 0;
@@ -226,7 +226,7 @@ export function CardsPage() {
                 </Typography>
               ) : null
             }
-            columns={CARD_COLUMNS}
+            columns={columns}
             rows={rows}
             getRowId={(card) => card.id}
             totalMatchingCount={rows.length}

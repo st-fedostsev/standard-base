@@ -19,6 +19,8 @@ export function filterCards(
         filters.category.includes(card.category.id)) &&
       (filters.authorIds.length === 0 ||
         filters.authorIds.includes(card.author.id)) &&
+      (filters.visibility.length === 0 ||
+        filters.visibility.includes(card.visibility)) &&
       (from === '' || createdDay >= from) &&
       (to === '' || createdDay <= to)
     );

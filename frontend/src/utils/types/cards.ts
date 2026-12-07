@@ -91,6 +91,7 @@ export type CardFilters = {
   status: string[];
   category: string[];
   authorIds: string[];
+  visibility: CardVisibility[];
   created: DateRangeValue;
 };
 
@@ -99,6 +100,7 @@ export const DEFAULT_CARD_FILTERS: CardFilters = {
   status: [],
   category: [],
   authorIds: [],
+  visibility: [],
   created: {
     from: '',
     to: '',
@@ -113,6 +115,7 @@ export type GetCardsRequest = {
   author_ids?: string[] | null;
   statuses?: CardStatus[] | null;
   categories?: string[] | null;
+  visibilities?: CardVisibility[] | null;
   limit: number;
   offset: number;
 };
