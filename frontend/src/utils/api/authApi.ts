@@ -1,6 +1,8 @@
 import type { AxiosInstance } from 'axios';
 
 import type {
+  AcceptInviteRequest,
+  AcceptInviteResponse,
   CheckCodeRequest,
   CheckCodeResponse,
   LoginRequest,
@@ -59,6 +61,18 @@ export class AuthApi {
   login = async (payload: LoginRequest): Promise<LoginResponse> => {
     const { data } = await this.http.post<LoginResponse>(
       '/users/login',
+      payload
+    );
+
+    return data;
+  };
+
+  /** Активирует аккаунт по приглашению и возвращает access-токен. */
+  acceptInvite = async (
+    payload: AcceptInviteRequest
+  ): Promise<AcceptInviteResponse> => {
+    const { data } = await this.http.post<AcceptInviteResponse>(
+      '/users/accept_invite',
       payload
     );
 
