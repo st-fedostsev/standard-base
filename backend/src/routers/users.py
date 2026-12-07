@@ -2,7 +2,7 @@ from fastapi import APIRouter, Request, Depends, Security, Response, status, Coo
 from fastapi.responses import RedirectResponse
 from sqlmodel import Session, select
 from database.session import get_session
-from models import User, AuthCode, AuthCodeType, AUTH_CODE_VALID_FOR, AUTH_CODE_MAX_TRIES, Notification, InviteCode, INVIDE_CODE_VALID_FOR
+from models import User, AuthCode, AuthCodeType, AUTH_CODE_VALID_FOR, AUTH_CODE_MAX_TRIES, Notification, InviteCode, INVITE_CODE_VALID_FOR
 from pwdlib import PasswordHash
 from notifiers.email_notifier import EmailNotifier, get_email_notifier
 from schemas.users import *
@@ -429,7 +429,7 @@ async def accept_invite(
         return Message(msg='Ссылка недействительна или срок её действия истек')
     
     now = datetime.now(timezone.utc)
-    if (now - code.created_at) >= timedelta(hours=INVIDE_CODE_VALID_FOR):
+    if (now - code.created_at) >= timedelta(hours=INVITE_CODE_VALID_FOR):
         session.delete(code)
         session.commit()
         response.status_code = 404

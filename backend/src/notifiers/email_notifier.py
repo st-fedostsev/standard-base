@@ -31,6 +31,23 @@ def format_hours(hours: int) -> str:
 
     return f'{hours} {suffix}'
 
+
+def format_duration(hours: int) -> str:
+    """Срок приглашения: дни, если срок кратен суткам, иначе часы."""
+    if hours >= 24 and hours % 24 == 0:
+        days = hours // 24
+
+        if days % 10 == 1 and days % 100 != 11:
+            suffix = 'день'
+        elif days % 10 in (2, 3, 4) and days % 100 not in (12, 13, 14):
+            suffix = 'дня'
+        else:
+            suffix = 'дней'
+
+        return f'{days} {suffix}'
+
+    return format_hours(hours)
+
 class EmailNotifier(BaseNotifier):
     async def notify(self, dst: str, subject: str, message: str) -> Any:
         #print(f'notify: {dst} {message}')
@@ -70,7 +87,7 @@ class EmailNotifier(BaseNotifier):
         html = (
             INVITE_TEMPLATE
             .replace('{{INVITE_URL}}', invite_url)
-            .replace('{{TTL_HOURS}}', format_hours(ttl_hours))
+            .replace('{{TTL_HOURS}}', format_duration(ttl_hours))
         )
         msg = EmailMessage()
         msg['From'] = SMTP_EMAIL
@@ -79,7 +96,7 @@ class EmailNotifier(BaseNotifier):
         msg.set_content(
             f'Вы приглашены в «БАЗУ СТАНДАРТОВ И ПРАКТИК».\n\n'
             f'Для активации аккаунта перейдите по ссылке:\n{invite_url}\n\n'
-            f'Ссылка действительна в течение {format_hours(ttl_hours)}.'
+            f'Ссылка действительна в течение {format_duration(ttl_hours)}.'
         )
         msg.add_alternative(html, subtype='html')
         await aiosmtplib.send(
@@ -102,7 +119,7 @@ class MockNotifier(BaseNotifier):
         print(
             f'Notification: {dst} {subject} '
             f'http://{DOMAIN}/{INVITE_URI}?code={code} '
-            f'Срок действия: {format_hours(ttl_hours)}'
+            f'Срок действия: {format_duration(ttl_hours)}'
         )
 
 EMAIL_NOTIFIER = None

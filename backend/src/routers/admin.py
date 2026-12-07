@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Request, Depends, Security, Response, status, Cookie, UploadFile
 from sqlmodel import Session, select, func, or_, column
 from database.session import get_session
-from models import User, UserRole, Card, CardCategory, LogEvent, InviteCode, INVIDE_CODE_VALID_FOR
+from models import User, UserRole, Card, CardCategory, LogEvent, InviteCode, INVITE_CODE_VALID_FOR
 from notifiers.email_notifier import EmailNotifier, BaseNotifier, get_email_notifier
 from schemas.admin import *
 from schemas.common import Message
@@ -422,7 +422,7 @@ async def invite_user(
         invite_user_data.email, 
         'Вы приглашены в систему "База Стандартов и Лучших Практик"',
         str(code.id),
-        INVIDE_CODE_VALID_FOR
+        INVITE_CODE_VALID_FOR
     )
     session.add(code)
     session.commit()
