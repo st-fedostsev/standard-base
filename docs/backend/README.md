@@ -32,7 +32,7 @@ cd src && uvicorn main:app --reload
 
 - `AuthCode.create_code_for_user` вызывает `session.delete_all(...)`, которого нет у SQLModel `Session`; также сохраняет `new_data=None` вместо нового кода.
 - `POST /cards/create` индексирует три результата без проверки длины; в `POST /cards/get` третий результат скопирован со второго.
-- Роль `author` нигде не выдаётся: регистрация создаёт `guest`, админской ручки смены роли нет.
+- Роль `author` назначается администратором через `POST /admin/update_user` (страница `/users`); регистрация по-прежнему создаёт `guest`.
 - Нет `logout`: refresh-cookie остаётся на устройстве после выхода из интерфейса.
 - `AuthMiddleware` использует приватные поля `fastapi_jwt`; refresh-cookie выставляется без `HttpOnly`/`Secure`/`SameSite`.
 - CORS разрешает `*` вместе с `allow_credentials=True`.
