@@ -1,10 +1,14 @@
 import type {
   AdminDeleteUsersRequest,
+  AdminInvite,
+  AdminInvitesPage,
+  AdminInvitesRequest,
   AdminUpdateCardRequest,
   AdminUpdateUserRequest,
   AdminUser,
   AdminUsersPage,
   AdminUsersRequest,
+  InviteUserRequest,
 } from '@/utils/types/moderation';
 import { getAvatarMimeType } from '@/utils/avatar';
 import type { AxiosInstance } from 'axios';
@@ -16,6 +20,11 @@ type AdminUserResponse = Omit<AdminUser, 'avatarUrl'> & {
 type AdminUsersResponse = {
   count: number;
   result: AdminUserResponse[];
+};
+
+type AdminInvitesResponse = {
+  count: number;
+  result: AdminInvite[];
 };
 
 function normalizeAdminUser(data: AdminUserResponse): AdminUser {
@@ -71,6 +80,33 @@ export class AdminApi {
   /** Удалить одного или нескольких пользователей. */
   deleteUsers = async (payload: AdminDeleteUsersRequest): Promise<void> => {
     await this.http.post('/admin/delete_users', payload);
+  };
+
+  /** Пригласить пользователя по email. */
+  inviteUser = async (payload: InviteUserRequest): Promise<void> => {
+    await this.http.post('/admin/invite_user', payload);
+  };
+
+  /** Страница отправленных приглашений. */
+  getInvitesPage = async (
+    payload: AdminInvitesRequest,
+    signal?: AbortSignal
+  ): Promise<AdminInvitesPage> => {
+    const { data } = await this.http.post<AdminInvitesResponse>(
+      '/admin/get_invites',
+      payload,
+      { signal }
+    );
+
+    return {
+      count: data.count,
+      invites: data.result,
+    };
+  };
+
+  /** Отозвать приглашение по email. */
+  revokeInvite = async (email: string): Promise<void> => {
+    await this.http.post('/admin/revoke_invite', { email });
   };
 
   /** Обновить статус карточки при согласовании. */

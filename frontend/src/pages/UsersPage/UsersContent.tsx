@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 
-import { PageLayout } from '@/App/PageLayout';
 import { DataTable } from '@/components/DataTable';
 import {
   createEmptySelection,
@@ -18,7 +17,6 @@ import { useDebouncedValue } from '@/utils/hooks/useDebouncedValue';
 import { isFiltered } from '@/utils/types/filters';
 import type { AdminUser } from '@/utils/types/moderation';
 import type { Role } from '@/utils/types/roles';
-import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import PeopleOutlined from '@mui/icons-material/PeopleOutlined';
@@ -174,41 +172,32 @@ export function UsersContent() {
 
   return (
     <>
-      <PageLayout
-        title='Пользователи'
-        isLoading={isPending}
-        isError={isError && users.length === 0}
-        errorTitle='Не удалось загрузить пользователей'
-        errorDescription='Проверьте соединение и попробуйте снова.'
-        onRetry={() => void refetch()}
-        isRetrying={isFetching}
-        actions={
-          <Button
-            variant='contained'
-            startIcon={<AddIcon />}
-            disabled
-            title='Приглашение пользователя появится позже'
-          >
-            Пригласить пользователя
-          </Button>
-        }
-        filters={
-          <FilterBar
-            defs={USER_FILTER_DEFS}
-            value={filters}
-            defaults={DEFAULT_USER_FILTERS}
-            onChange={changeFilters}
-          />
-        }
-      >
+      <Stack spacing={2}>
+        <FilterBar
+          defs={USER_FILTER_DEFS}
+          value={filters}
+          defaults={DEFAULT_USER_FILTERS}
+          onChange={changeFilters}
+        />
+
         <DataTable<AdminUser>
           toolbarStart={
-            <Typography
-              variant='subtitle1'
-              sx={{ fontWeight: 600, fontSize: 18 }}
-            >
-              {countLabel}
-            </Typography>
+            isError ? (
+              <Button
+                size='small'
+                onClick={() => void refetch()}
+                disabled={isFetching}
+              >
+                {isFetching ? 'Повторяем…' : 'Повторить'}
+              </Button>
+            ) : (
+              <Typography
+                variant='subtitle1'
+                sx={{ fontWeight: 600, fontSize: 18 }}
+              >
+                {countLabel}
+              </Typography>
+            )
           }
           columns={USER_COLUMNS}
           rows={users}
@@ -263,9 +252,15 @@ export function UsersContent() {
                   },
                 ]
           }
+          isLoading={isPending}
+          errorText={
+            isError && users.length === 0
+              ? 'Не удалось загрузить пользователей'
+              : undefined
+          }
           empty={emptyState}
         />
-      </PageLayout>
+      </Stack>
 
       <ChangeUserRoleModal
         key={roleUser?.id ?? 'empty'}

@@ -44,6 +44,35 @@ export type AdminDeleteUsersRequest = {
   ids: string[];
 };
 
+/** Приглашение пользователя. */
+export type AdminInvite = {
+  createdAt: string;
+  email: string;
+  role: Role;
+};
+
+/** Тело запроса приглашения пользователя. */
+export type InviteUserRequest = {
+  email: string;
+  role: Role;
+};
+
+/** Тело запроса списка приглашений. */
+export type AdminInvitesRequest = {
+  created_from: string | null;
+  created_to: string | null;
+  email: string | null;
+  role: Role | null;
+  limit: number;
+  offset: number;
+};
+
+/** Страница приглашений с общим количеством совпадений. */
+export type AdminInvitesPage = {
+  count: number;
+  invites: AdminInvite[];
+};
+
 /**
  * Тело запроса обновления карточки. Backend ждёт все поля, даже если они null.
  * Ключи остаются snake_case, потому что запросы не конвертируются клиентом.
