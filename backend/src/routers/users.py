@@ -453,6 +453,7 @@ async def accept_invite(
     refresh_token = refresh_security.create_refresh_token(subject=subject)
 
     session.add(user)
+    session.delete(code)
     session.commit()
 
     response.set_cookie(
