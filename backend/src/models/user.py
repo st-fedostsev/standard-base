@@ -61,3 +61,11 @@ class AuthCode(SQLModel, table=True):
         session.commit()
 
         return code
+
+INVIDE_CODE_VALID_FOR = 24 # hours
+
+class InviteCode(SQLModel, table=True):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, sa_column=Column(GUID, primary_key=True))
+    email: str = Field(unique=True)
+    role: UserRole = Field(default=UserRole.auth_guest, sa_column=Column(Enum(UserRole)))
+    created_at: datetime.datetime = Field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc))

@@ -1,4 +1,4 @@
-from .user import User, UserRole, AuthCodeType, AuthCode, AUTH_CODE_VALID_FOR, AUTH_CODE_MAX_TRIES
+from .user import User, UserRole, AuthCodeType, AuthCode, AUTH_CODE_VALID_FOR, AUTH_CODE_MAX_TRIES, InviteCode, INVIDE_CODE_VALID_FOR
 from .guid import GUID
 from .card import Card, CardCategory, CardStatus, CardVisibility
 from .log_event import LogName, LogStatus, LogCategory, LogEvent
@@ -20,4 +20,6 @@ __all__ = [
     'LogStatus',
     'LogCategory',
     'LogEvent',
+    'InviteCode',
+    'INVIDE_CODE_VALID_FOR'
 ]
