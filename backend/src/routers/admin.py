@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Request, Depends, Security, Response, status, Cookie, UploadFile
 from sqlmodel import Session, select, func, or_, column
 from database.session import get_session
-from models import User, UserRole, Card, CardCategory, LogEvent
-from notifiers.email_notifier import EmailNotifier, get_email_notifier
+from models import User, UserRole, Card, CardCategory, LogEvent, InviteCode, INVIDE_CODE_VALID_FOR
+from notifiers.email_notifier import EmailNotifier, BaseNotifier, get_email_notifier
 from schemas.admin import *
 from schemas.common import Message
 from auth.auth_handler import access_security, refresh_security
@@ -385,3 +385,35 @@ async def get_event_logs(
         ))
 
     return GetEventLogsResultWithCount(count=count, result=result)
+
+@router.post(
+    '/invite_user',
+    summary='Пригласить пользователя'
+)
+async def invite_user(
+    response: Response, 
+    invite_user_data: InviteUserData, 
+    session: Session = Depends(get_session), 
+    credentials: JwtAuthorizationCredentials = Security(access_security),
+    notifier: EmailNotifier = Depends(get_email_notifier)
+):
+    user = try_get_user_if_admin(session, credentials)
+    if not user:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Доступ запрещен')
+    
+    code = InviteCode(
+        email=invite_user_data.email,
+        role=invite_user_data.role
+    )
+
+    await notifier.notify_invite(
+        invite_user_data.email, 
+        'Вы приглашены в систему "База Стандартов и Лучших Практик"',
+        str(code.id),
+        INVIDE_CODE_VALID_FOR
+    )
+    session.add(code)
+    session.commit()
+
+    return Message(msg='Приглашение отправлено')

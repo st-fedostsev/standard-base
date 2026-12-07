@@ -83,3 +83,7 @@ class GetEventLogsResult(BaseModel):
 class GetEventLogsResultWithCount(BaseModel):
     count: int
     result: list[GetEventLogsResult]
+
+class InviteUserData(BaseModel):
+    email: str
+    role: UserRole

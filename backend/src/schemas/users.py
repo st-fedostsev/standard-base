@@ -56,3 +56,10 @@ class ChangeNameData(BaseModel):
     first_name: Optional[str]
     last_name: Optional[str]
     patronymic: Optional[str]
+
+class AcceptInviteData(BaseModel):
+    code: uuid.UUID
+    first_name: str
+    last_name: str
+    patronymic: Optional[str] = None
+    password: str

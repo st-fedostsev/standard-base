@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Request, Depends, Security, Response, status, Cookie, UploadFile
+from fastapi.responses import RedirectResponse
 from sqlmodel import Session, select
 from database.session import get_session
-from models import User, AuthCode, AuthCodeType, AUTH_CODE_VALID_FOR, AUTH_CODE_MAX_TRIES, Notification
+from models import User, AuthCode, AuthCodeType, AUTH_CODE_VALID_FOR, AUTH_CODE_MAX_TRIES, Notification, InviteCode, INVIDE_CODE_VALID_FOR
 from pwdlib import PasswordHash
 from notifiers.email_notifier import EmailNotifier, get_email_notifier
 from schemas.users import *
@@ -67,7 +68,7 @@ async def register_user(
     session.commit()
 
     code = await AuthCode.create_code_for_user(session, user.id, AuthCodeType.auth)
-    asyncio.create_task(notifier.notify_code(register_data.email, 'Регистрация', str(code.code_otp), str(AUTH_CODE_VALID_FOR)))
+    asyncio.create_task(notifier.notify_code(register_data.email, 'Регистрация', str(code.code_otp), AUTH_CODE_VALID_FOR))
 
     return CodeIdData(code_id=code.id)
 
@@ -197,7 +198,7 @@ async def change_email(
         { 'email': change_email_data.new_email }
     )
 
-    asyncio.create_task(notifier.notify_code(user.email, 'Изменение почты', str(code.code_otp), str(AUTH_CODE_VALID_FOR)))
+    asyncio.create_task(notifier.notify_code(user.email, 'Изменение почты', str(code.code_otp), AUTH_CODE_VALID_FOR))
 
     return CodeIdData(code_id=code.id)
 
@@ -232,7 +233,7 @@ async def change_password(
         AuthCodeType.password_change, 
         { 'password': pwd_context.hash(change_password_data.new_password) }
     )
-    asyncio.create_task(notifier.notify_code(user.email, 'Изменение пароля', str(code.code_otp), str(AUTH_CODE_VALID_FOR)))
+    asyncio.create_task(notifier.notify_code(user.email, 'Изменение пароля', str(code.code_otp), AUTH_CODE_VALID_FOR))
 
     return CodeIdData(code_id=code.id)
 
@@ -326,7 +327,7 @@ async def login_user(login_data: LoginData, session: Session = Depends(get_sessi
         return Message(msg='Неверный email или пароль')
     
     code = await AuthCode.create_code_for_user(session, user.id, AuthCodeType.auth)
-    asyncio.create_task(notifier.notify_code(login_data.email, 'Вход', str(code.code_otp), str(AUTH_CODE_VALID_FOR)))
+    asyncio.create_task(notifier.notify_code(login_data.email, 'Вход', str(code.code_otp), AUTH_CODE_VALID_FOR))
 
     return CodeIdData(code_id=code.id)
 
@@ -410,3 +411,54 @@ async def read_notification(
     session.commit()
 
     return Message(msg='Уведомление прочитано')
+
+@router.post(
+    '/accept_invite',
+    summary='Принять приглашение'
+)
+async def accept_invite(
+    response: Response,
+    accept_invite_data: AcceptInviteData,
+    session: Session = Depends(get_session), 
+    notifier: EmailNotifier = Depends(get_email_notifier)
+):
+    q = select(InviteCode).where(InviteCode.id == accept_invite_data.code)
+    code = session.exec(q).first()
+    if code is None:
+        response.status_code = 404
+        return Message(msg='Ссылка недействительна или срок её действия истек')
+    
+    now = datetime.now(timezone.utc)
+    if (now - code.created_at) >= timedelta(minutes=INVIDE_CODE_VALID_FOR):
+        session.delete(code)
+        session.commit()
+        response.status_code = 404
+        return Message(msg='Ссылка недействительна или срок её действия истек')
+
+    user = User(
+        last_name=accept_invite_data.last_name, 
+        first_name=accept_invite_data.first_name,
+        patronymic=accept_invite_data.patronymic,
+        role=code.role,
+        email=code.email,
+        password_hash=pwd_context.hash(accept_invite_data.password)
+    )
+
+    subject = {
+        'id': str(user.id),
+        'email': user.email,
+        'credential_updates': user.credential_updates
+    }
+    access_token = access_security.create_access_token(subject=subject)
+    refresh_token = refresh_security.create_refresh_token(subject=subject)
+
+    session.add(user)
+    session.commit()
+
+    response.set_cookie(
+        key='refresh_token_cookie',
+        value=refresh_token
+    )
+    return TokenData(
+        access_token=access_token
+    )
