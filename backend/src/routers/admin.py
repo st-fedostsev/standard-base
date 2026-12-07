@@ -470,7 +470,7 @@ async def get_invites(
     '/revoke_invite',
     summary='Отозвать приглашение'
 )
-async def get_invites(
+async def revoke_invite(
     response: Response, 
     revoke_invite_data: RevokeInviteData, 
     session: Session = Depends(get_session), 
