@@ -21,7 +21,14 @@ export function ModerationPage() {
     const current = searchParams.get('tab');
 
     if (current !== 'users' && current !== 'cards') {
-      setSearchParams({ tab: 'cards' }, { replace: true });
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set('tab', 'cards');
+          return next;
+        },
+        { replace: true }
+      );
     }
   }, [searchParams, setSearchParams]);
 

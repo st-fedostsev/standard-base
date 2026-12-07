@@ -152,6 +152,8 @@ export function Menu({ items, footerItems = [], title, children }: MenuProps) {
           flex: '1 1 0',
           minWidth: 0,
           boxSizing: 'border-box',
+          display: 'flex',
+          flexDirection: 'column',
         }}
       >
         {children}

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import {
   DataTable,
@@ -35,8 +36,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   DEFAULT_USER_FILTERS,
   USER_FILTER_DEFS,
+  applyUserFilters,
   filterUsers,
   getUserName,
+  parseUserFilters,
   type UserFilters,
 } from '../utils/userFilters';
 
@@ -126,7 +129,8 @@ const USER_COLUMNS: Column<AdminUser>[] = [
 export function ModerationUsersTab() {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
-  const [filters, setFilters] = useState<UserFilters>(DEFAULT_USER_FILTERS);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filters = useMemo(() => parseUserFilters(searchParams), [searchParams]);
   const [selection, setSelection] =
     useState<TableSelection>(createEmptySelection);
   const [newRoles, setNewRoles] = useState<Record<string, Role>>({});
@@ -230,7 +234,9 @@ export function ModerationUsersTab() {
   );
 
   const changeFilters = (next: UserFilters) => {
-    setFilters(next);
+    setSearchParams((prev) => applyUserFilters(prev, next), {
+      replace: true,
+    });
     setSelection(createEmptySelection());
   };
 
