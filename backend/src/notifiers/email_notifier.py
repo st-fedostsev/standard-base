@@ -17,6 +17,19 @@ INVITE_URI = config('invite_uri')
 
 BASE_DIR = Path(__file__).parent.resolve()
 TEMPLATE = (BASE_DIR / 'templates' / 'mail.html').read_text(encoding='utf-8')
+INVITE_TEMPLATE = (BASE_DIR / 'templates' / 'invite.html').read_text(encoding='utf-8')
+
+
+def format_hours(hours: int) -> str:
+    """Часы с правильным окончанием: 1 час, 2 часа, 5 часов."""
+    if hours % 10 == 1 and hours % 100 != 11:
+        suffix = 'час'
+    elif hours % 10 in (2, 3, 4) and hours % 100 not in (12, 13, 14):
+        suffix = 'часа'
+    else:
+        suffix = 'часов'
+
+    return f'{hours} {suffix}'
 
 class EmailNotifier(BaseNotifier):
     async def notify(self, dst: str, subject: str, message: str) -> Any:
@@ -36,7 +49,7 @@ class EmailNotifier(BaseNotifier):
         )
 
     async def notify_code(self, dst: Any, subject: str, code: str, ttl_minutes: int) -> Any:
-        html = TEMPLATE.replace('{{CODE}}', code).replace('{{TTL_MINUTES}}', ttl_minutes)
+        html = TEMPLATE.replace('{{CODE}}', code).replace('{{TTL_MINUTES}}', str(ttl_minutes))
         msg = EmailMessage()
         msg['From'] = SMTP_EMAIL
         msg['To'] = dst
@@ -53,7 +66,30 @@ class EmailNotifier(BaseNotifier):
         )
 
     async def notify_invite(self, dst: Any, subject: str, code: str, ttl_hours: int) -> Any:
-        await self.notify(dst, subject, f'Приглашение: http://{DOMAIN}/{INVITE_URI}?code={code}\nСрок действия:{ttl_hours}')
+        invite_url = f'http://{DOMAIN}/{INVITE_URI}?code={code}'
+        html = (
+            INVITE_TEMPLATE
+            .replace('{{INVITE_URL}}', invite_url)
+            .replace('{{TTL_HOURS}}', format_hours(ttl_hours))
+        )
+        msg = EmailMessage()
+        msg['From'] = SMTP_EMAIL
+        msg['To'] = dst
+        msg['Subject'] = subject
+        msg.set_content(
+            f'Вы приглашены в «БАЗУ СТАНДАРТОВ И ПРАКТИК».\n\n'
+            f'Для активации аккаунта перейдите по ссылке:\n{invite_url}\n\n'
+            f'Ссылка действительна в течение {format_hours(ttl_hours)}.'
+        )
+        msg.add_alternative(html, subtype='html')
+        await aiosmtplib.send(
+            msg,
+            hostname=SMTP_SERVER,
+            port=SMTP_PORT,
+            username=SMTP_EMAIL,
+            password=SMTP_PASSWORD,
+            start_tls=True
+        )
 
 class MockNotifier(BaseNotifier):
     async def notify(self, dst: str, subject: str, message: str) -> Any:
@@ -63,7 +99,11 @@ class MockNotifier(BaseNotifier):
         print(f'Notification: {dst} {subject} {code} {ttl_minutes}')
 
     async def notify_invite(self, dst: Any, subject: str, code: str, ttl_hours: int) -> Any:
-        print(f'Notification: {dst} {subject} http://{DOMAIN}/{INVITE_URI}?code={code} {ttl_hours}')
+        print(
+            f'Notification: {dst} {subject} '
+            f'http://{DOMAIN}/{INVITE_URI}?code={code} '
+            f'Срок действия: {format_hours(ttl_hours)}'
+        )
 
 EMAIL_NOTIFIER = None
 if ENVIRONMENT == 'DEV':
