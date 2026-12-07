@@ -1,12 +1,13 @@
 import { useState } from 'react';
 
 import { useToast } from '@/components/Toast';
-import { ApiError, api } from '@/utils/api';
+import { api } from '@/utils/api';
 import type { InviteUserRequest } from '@/utils/types/moderation';
 import AddIcon from '@mui/icons-material/Add';
 import { Button } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { getInviteErrorMessage } from '../utils/inviteErrors';
 import { InviteUserModal } from './InviteUserModal';
 
 export function InviteUserAction() {
@@ -25,10 +26,10 @@ export function InviteUserAction() {
     },
     onError: (error) => {
       showToast({
-        message:
-          error instanceof ApiError && error.serverMessage
-            ? error.serverMessage
-            : 'Не удалось отправить приглашение',
+        message: getInviteErrorMessage(
+          error,
+          'Не удалось отправить приглашение'
+        ),
         use: 'error',
       });
     },

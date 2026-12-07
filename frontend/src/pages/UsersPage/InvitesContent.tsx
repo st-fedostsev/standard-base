@@ -9,7 +9,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { ConfirmDialog } from '@/components/Modals/ConfirmDialog';
 import { SearchInput } from '@/components/SearchInput';
 import { useToast } from '@/components/Toast';
-import { ApiError, api } from '@/utils/api';
+import { api } from '@/utils/api';
 import type { AdminInvite } from '@/utils/types/moderation';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import MailOutlineOutlined from '@mui/icons-material/MailOutlineOutlined';
@@ -17,6 +17,7 @@ import SearchOffOutlined from '@mui/icons-material/SearchOffOutlined';
 import { Button, Stack, Typography } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { getInviteErrorMessage } from './utils/inviteErrors';
 import { INVITE_COLUMNS } from './utils/inviteColumns';
 import { useInvitesData } from './utils/useInvitesData';
 
@@ -63,10 +64,10 @@ export function InvitesContent() {
     },
     onError: (error) => {
       showToast({
-        message:
-          error instanceof ApiError && error.serverMessage
-            ? error.serverMessage
-            : 'Не удалось отозвать приглашение',
+        message: getInviteErrorMessage(
+          error,
+          'Не удалось отозвать приглашение'
+        ),
         use: 'error',
       });
     },
