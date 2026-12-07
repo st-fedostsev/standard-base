@@ -402,6 +402,12 @@ async def invite_user(
         response.status_code = status.HTTP_403_FORBIDDEN
         return Message(msg='Доступ запрещен')
     
+    q = select(User).where(User.email == invite_user_data.email)
+    target_user = session.exec(q).first()
+    if target_user is not None:
+        response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+        return Message(msg='Пользователь уже зарегистрирован')
+
     q = select(InviteCode).where(InviteCode.email == invite_user_data.email)
     invites = session.exec(q).all()
     session.delete_all(invites)
