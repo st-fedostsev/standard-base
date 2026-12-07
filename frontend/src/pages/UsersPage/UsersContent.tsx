@@ -27,13 +27,13 @@ import { Button, Stack, Typography } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { ChangeUserRoleModal } from './components/ChangeUserRoleModal';
+import { useUsersPageData } from './utils/useUsersPageData';
 import { USER_COLUMNS } from './utils/userColumns';
 import {
   DEFAULT_USER_FILTERS,
   USER_FILTER_DEFS,
   type UserFilters,
 } from './utils/userFilters';
-import { useUsersPageData } from './utils/useUsersPageData';
 import { getUserName } from './utils/userUtils';
 
 export function UsersContent() {
@@ -85,18 +85,11 @@ export function UsersContent() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async (targets: AdminUser[]) => {
-      const results = await Promise.allSettled(
-        targets.map((target) => api.Admin.deleteUser({ id: target.id }))
-      );
-
-      return {
-        deleted: results.filter((result) => result.status === 'fulfilled')
-          .length,
-        failed: results.filter((result) => result.status === 'rejected').length,
-      };
-    },
-    onSuccess: async ({ deleted, failed }) => {
+    mutationFn: (targets: AdminUser[]) =>
+      api.Admin.deleteUsers({
+        ids: targets.map((target) => target.id),
+      }),
+    onSuccess: async (_result, targets) => {
       setSelection(createEmptySelection());
       setDeleteTargets(null);
 
@@ -108,25 +101,13 @@ export function UsersContent() {
         queryClient.invalidateQueries({ queryKey: ['moderation-cards'] }),
       ]);
 
-      if (deleted > 0) {
-        showToast({
-          message:
-            deleted === 1
-              ? 'Пользователь удалён'
-              : `Удалено пользователей: ${deleted}`,
-          use: failed > 0 ? 'warning' : 'success',
-        });
-      }
-
-      if (failed > 0) {
-        showToast({
-          message:
-            deleted === 0
-              ? 'Не удалось удалить пользователей'
-              : `Не удалось удалить пользователей: ${failed}`,
-          use: 'error',
-        });
-      }
+      showToast({
+        message:
+          targets.length === 1
+            ? 'Пользователь удалён'
+            : `Удалено пользователей: ${targets.length}`,
+        use: 'success',
+      });
     },
     onError: () => {
       showToast({ message: 'Не удалось удалить пользователей', use: 'error' });
@@ -206,9 +187,9 @@ export function UsersContent() {
             variant='contained'
             startIcon={<AddIcon />}
             disabled
-            title='Создание пользователей появится позже'
+            title='Приглашение пользователя появится позже'
           >
-            Создать
+            Пригласить пользователя
           </Button>
         }
         filters={

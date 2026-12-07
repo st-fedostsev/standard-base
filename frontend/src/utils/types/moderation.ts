@@ -39,9 +39,9 @@ export type AdminUpdateUserRequest = {
   role: Role;
 };
 
-/** Тело запроса удаления пользователя. */
-export type AdminDeleteUserRequest = {
-  id: string;
+/** Тело запроса массового удаления пользователей. */
+export type AdminDeleteUsersRequest = {
+  ids: string[];
 };
 
 /**

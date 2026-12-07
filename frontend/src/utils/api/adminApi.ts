@@ -1,5 +1,5 @@
 import type {
-  AdminDeleteUserRequest,
+  AdminDeleteUsersRequest,
   AdminUpdateCardRequest,
   AdminUpdateUserRequest,
   AdminUser,
@@ -65,9 +65,9 @@ export class AdminApi {
     await this.http.post('/admin/update_user', payload);
   };
 
-  /** Удалить пользователя. */
-  deleteUser = async (payload: AdminDeleteUserRequest): Promise<void> => {
-    await this.http.post('/admin/delete_user', payload);
+  /** Удалить одного или нескольких пользователей. */
+  deleteUsers = async (payload: AdminDeleteUsersRequest): Promise<void> => {
+    await this.http.post('/admin/delete_users', payload);
   };
 
   /** Обновить статус карточки при согласовании. */
