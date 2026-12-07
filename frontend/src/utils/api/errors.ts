@@ -73,3 +73,13 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
 
   return fallback;
 }
+
+/**
+ * 422/429 при проверке OTP означают, что код больше нельзя использовать: истёк
+ * срок, исчерпаны попытки или почта уже занята.
+ */
+export function isTerminalOtpError(error: unknown): boolean {
+  return (
+    error instanceof ApiError && (error.status === 422 || error.status === 429)
+  );
+}

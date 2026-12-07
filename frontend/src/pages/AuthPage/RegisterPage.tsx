@@ -5,6 +5,7 @@ import { AppForm } from '@/components/AppForm';
 import { Input } from '@/components/Input';
 import { CodeConfirmDialog } from '@/components/Modals/CodeConfirmDialog';
 import { api } from '@/utils/api';
+import { getApiErrorMessage, isTerminalOtpError } from '@/utils/api/errors';
 import { useAuth } from '@/utils/hooks/useAuth';
 import {
   getEmailError,
@@ -95,6 +96,7 @@ export function RegisterPage() {
   const [registerError, setRegisterError] = useState<string | null>(null);
 
   const [codeId, setCodeId] = useState<string | null>(null);
+  const [codeExpiresAt, setCodeExpiresAt] = useState<number | null>(null);
   const [codeDialogOpen, setCodeDialogOpen] = useState(false);
   const [codePending, setCodePending] = useState(false);
   const [codeError, setCodeError] = useState<string | null>(null);
@@ -137,6 +139,7 @@ export function RegisterPage() {
       }
 
       setCodeId(response.codeId);
+      setCodeExpiresAt(Date.now() + response.expiresIn * 1000);
       setCodeError(null);
 
       // Пароли больше не нужны для подтверждения кода.
@@ -186,20 +189,42 @@ export function RegisterPage() {
       startSession(response.accessToken);
 
       setCodeId(null);
+      setCodeExpiresAt(null);
       setCodeDialogOpen(false);
 
       navigate('/base', { replace: true });
-    } catch {
-      setCodeError('Не удалось подтвердить код. Попробуйте снова.');
+    } catch (error) {
+      if (isTerminalOtpError(error)) {
+        setCodeId(null);
+        setCodeExpiresAt(null);
+        setCodeDialogOpen(false);
+        setRegisterError(
+          getApiErrorMessage(
+            error,
+            'Код больше не действует. Запросите новый код.'
+          )
+        );
+        return;
+      }
+
+      setCodeError(
+        getApiErrorMessage(
+          error,
+          'Не удалось подтвердить код. Попробуйте снова.'
+        )
+      );
     } finally {
       setCodePending(false);
     }
   };
 
-  const closeCodeDialog = () => {
-    if (!codePending) {
-      setCodeDialogOpen(false);
-    }
+  const backToRegisterForm = () => {
+    if (codePending) return;
+
+    setCodeDialogOpen(false);
+    setCodeId(null);
+    setCodeExpiresAt(null);
+    setCodeError(null);
   };
 
   // После получения code_id данные уже отправлены.
@@ -314,17 +339,6 @@ export function RegisterPage() {
             </Button>
           </AppForm>
 
-          {codeId && (
-            <Button
-              fullWidth
-              type='button'
-              onClick={() => setCodeDialogOpen(true)}
-              sx={{ mt: 1 }}
-            >
-              Ввести код подтверждения
-            </Button>
-          )}
-
           <Typography variant='body2' sx={{ textAlign: 'center', mt: 2 }}>
             Уже есть аккаунт?{' '}
             <Link component={RouterLink} to='/login'>
@@ -340,7 +354,9 @@ export function RegisterPage() {
           description='Введите шестизначный код, отправленный на почту.'
           pending={codePending}
           error={codeError}
-          onClose={closeCodeDialog}
+          expiresAt={codeExpiresAt ?? undefined}
+          onClose={backToRegisterForm}
+          onBack={backToRegisterForm}
           onCodeChange={() => setCodeError(null)}
           onSubmit={(code) => void handleCheckCode(code)}
         />

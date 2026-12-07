@@ -5,6 +5,7 @@ import { AppForm } from '@/components/AppForm';
 import { Input } from '@/components/Input';
 import { CodeConfirmDialog } from '@/components/Modals/CodeConfirmDialog';
 import { api } from '@/utils/api';
+import { getApiErrorMessage, isTerminalOtpError } from '@/utils/api/errors';
 import { useAuth } from '@/utils/hooks/useAuth';
 import { getEmailError } from '@/utils/validation/auth';
 import { Alert, Box, Button, Link, Typography } from '@mui/material';
@@ -44,6 +45,7 @@ export function LoginPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const [codeId, setCodeId] = useState<string | null>(null);
+  const [codeExpiresAt, setCodeExpiresAt] = useState<number | null>(null);
   const [codeDialogOpen, setCodeDialogOpen] = useState(false);
   const [codePending, setCodePending] = useState(false);
   const [codeError, setCodeError] = useState<string | null>(null);
@@ -81,6 +83,7 @@ export function LoginPage() {
       }
 
       setCodeId(response.codeId);
+      setCodeExpiresAt(Date.now() + response.expiresIn * 1000);
       setCodeError(null);
 
       // Пароль больше не нужен для ввода OTP.
@@ -127,20 +130,42 @@ export function LoginPage() {
       startSession(response.accessToken);
 
       setCodeId(null);
+      setCodeExpiresAt(null);
       setCodeDialogOpen(false);
 
       navigate('/base', { replace: true });
-    } catch {
-      setCodeError('Не удалось подтвердить код. Попробуйте снова.');
+    } catch (error) {
+      if (isTerminalOtpError(error)) {
+        setCodeId(null);
+        setCodeExpiresAt(null);
+        setCodeDialogOpen(false);
+        setLoginError(
+          getApiErrorMessage(
+            error,
+            'Код больше не действует. Запросите новый код.'
+          )
+        );
+        return;
+      }
+
+      setCodeError(
+        getApiErrorMessage(
+          error,
+          'Не удалось подтвердить код. Попробуйте снова.'
+        )
+      );
     } finally {
       setCodePending(false);
     }
   };
 
-  const closeCodeDialog = () => {
-    if (!codePending) {
-      setCodeDialogOpen(false);
-    }
+  const backToLoginForm = () => {
+    if (codePending) return;
+
+    setCodeDialogOpen(false);
+    setCodeId(null);
+    setCodeExpiresAt(null);
+    setCodeError(null);
   };
 
   const formDisabled = loginPending || codeId !== null;
@@ -211,17 +236,6 @@ export function LoginPage() {
             </Button>
           </AppForm>
 
-          {codeId && (
-            <Button
-              fullWidth
-              type='button'
-              onClick={() => setCodeDialogOpen(true)}
-              sx={{ mt: 1 }}
-            >
-              Ввести код подтверждения
-            </Button>
-          )}
-
           <Typography variant='body2' sx={{ textAlign: 'center', mt: 2 }}>
             Нет аккаунта?{' '}
             <Link component={RouterLink} to='/register'>
@@ -237,7 +251,9 @@ export function LoginPage() {
           description='Введите шестизначный код, отправленный на почту.'
           pending={codePending}
           error={codeError}
-          onClose={closeCodeDialog}
+          expiresAt={codeExpiresAt ?? undefined}
+          onClose={backToLoginForm}
+          onBack={backToLoginForm}
           onCodeChange={() => setCodeError(null)}
           onSubmit={(code) => void handleCheckCode(code)}
         />

@@ -17,6 +17,7 @@ export type ChangePasswordRequest = {
 /** Backend возвращает идентификатор OTP-кода для подтверждения изменения. */
 export type ProfileCodeResponse = {
   codeId: string;
+  expiresIn: number;
 };
 
 /** Подтверждение кода при двухшаговой смене почты. */
@@ -31,6 +32,7 @@ export type ConfirmEmailChangeRequest = {
  */
 export type ConfirmEmailChangeResponse = {
   codeId?: string;
+  expiresIn?: number;
   msg?: string;
 };
 

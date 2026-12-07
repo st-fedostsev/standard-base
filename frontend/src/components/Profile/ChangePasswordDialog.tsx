@@ -5,7 +5,7 @@ import { Input } from '@/components/Input';
 import { CodeConfirmDialog } from '@/components/Modals/CodeConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { api } from '@/utils/api';
-import { getApiErrorMessage } from '@/utils/api/errors';
+import { getApiErrorMessage, isTerminalOtpError } from '@/utils/api/errors';
 import { useAuth } from '@/utils/hooks/useAuth';
 import { getPasswordError } from '@/utils/validation/auth';
 import {
@@ -67,6 +67,7 @@ export function ChangePasswordDialog({ onClose }: ChangePasswordDialogProps) {
   const [requestError, setRequestError] = useState<string | null>(null);
 
   const [codeId, setCodeId] = useState<string | null>(null);
+  const [codeExpiresAt, setCodeExpiresAt] = useState<number | null>(null);
   const [codePending, setCodePending] = useState(false);
   const [codeError, setCodeError] = useState<string | null>(null);
 
@@ -106,6 +107,7 @@ export function ChangePasswordDialog({ onClose }: ChangePasswordDialogProps) {
       }
 
       setCodeId(response.codeId);
+      setCodeExpiresAt(Date.now() + response.expiresIn * 1000);
       setCodeError(null);
     } catch (error) {
       setRequestError(
@@ -138,6 +140,19 @@ export function ChangePasswordDialog({ onClose }: ChangePasswordDialogProps) {
       onClose();
       navigate('/login', { replace: true });
     } catch (error) {
+      if (isTerminalOtpError(error)) {
+        setCodeId(null);
+        setCodeExpiresAt(null);
+        setCodeError(null);
+        setRequestError(
+          getApiErrorMessage(
+            error,
+            'Код больше не действует. Запросите новый код.'
+          )
+        );
+        return;
+      }
+
       setCodeError(
         getApiErrorMessage(
           error,
@@ -149,6 +164,12 @@ export function ChangePasswordDialog({ onClose }: ChangePasswordDialogProps) {
     }
   };
 
+  const backToPasswordForm = () => {
+    setCodeId(null);
+    setCodeExpiresAt(null);
+    setCodeError(null);
+  };
+
   if (codeId !== null) {
     return (
       <CodeConfirmDialog
@@ -156,7 +177,9 @@ export function ChangePasswordDialog({ onClose }: ChangePasswordDialogProps) {
         description='Введите шестизначный код, отправленный на почту, привязанную к аккаунту.'
         pending={codePending}
         error={codeError}
+        expiresAt={codeExpiresAt ?? undefined}
         onClose={closeDialog}
+        onBack={backToPasswordForm}
         onCodeChange={() => setCodeError(null)}
         onSubmit={(code) => void handleConfirm(code)}
       />
