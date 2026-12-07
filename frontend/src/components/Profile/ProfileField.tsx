@@ -50,16 +50,16 @@ export function ProfileField({
           '& .MuiOutlinedInput-root': {
             minHeight: 44,
             borderRadius: '4px',
-            bgcolor: readOnly ? '#D9D9D9' : 'background.paper',
+            bgcolor: readOnly ? 'profileField.background' : 'background.paper',
             fontSize: '16px',
             '& .MuiOutlinedInput-notchedOutline': {
-              borderColor: readOnly ? '#BDBDBD' : undefined,
+              borderColor: readOnly ? 'profileField.border' : undefined,
             },
             '&:hover .MuiOutlinedInput-notchedOutline': {
-              borderColor: readOnly ? '#BDBDBD' : undefined,
+              borderColor: readOnly ? 'profileField.border' : undefined,
             },
             '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-              borderColor: readOnly ? '#BDBDBD' : undefined,
+              borderColor: readOnly ? 'profileField.border' : undefined,
             },
             '& .MuiInputBase-input': {
               cursor: readOnly ? 'default' : 'text',

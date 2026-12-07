@@ -41,6 +41,19 @@ router = APIRouter(
 
 pwd_context = PasswordHash.recommended()
 
+COOKIE_SECURE = config('environment') != 'DEV'
+MAX_AVATAR_SIZE = 5 * 1024 * 1024
+
+
+def _detect_image_mime(data: bytes) -> str | None:
+    if data.startswith(b'\xff\xd8\xff'):
+        return 'image/jpeg'
+    if data.startswith(b'\x89PNG\r\n\x1a\n'):
+        return 'image/png'
+    if len(data) >= 12 and data[:4] == b'RIFF' and data[8:12] == b'WEBP':
+        return 'image/webp'
+    return None
+
 @router.post(
     '/register',
     summary='Зарегистрировать пользователя'
@@ -131,7 +144,9 @@ async def check_code(response: Response, code_data: CodeData, session: Session =
             key='refresh_token_cookie',
             value=refresh_token,
             httponly=True,
-            samesite='lax'
+            samesite='lax',
+            secure=COOKIE_SECURE,
+            path='/'
         )
         return TokenData(
             access_token=access_token
@@ -264,7 +279,7 @@ async def change_name(
     if change_name_data.last_name is not None:
         user.last_name = change_name_data.last_name
     if change_name_data.patronymic is not None:
-        user.patronymic = change_name_data.patronymic
+        user.patronymic = change_name_data.patronymic or None
 
     session.add(user)
     session.commit()
@@ -292,6 +307,15 @@ async def change_avatar(
         return Message(msg='Пользователь не найден')
 
     avatar_data = await avatar.read()
+
+    if len(avatar_data) > MAX_AVATAR_SIZE:
+        response.status_code = status.HTTP_413_CONTENT_TOO_LARGE
+        return Message(msg='Файл слишком большой. Максимальный размер — 5 МБ')
+
+    if _detect_image_mime(avatar_data) is None:
+        response.status_code = status.HTTP_400_BAD_REQUEST
+        return Message(msg='Недопустимый формат изображения')
+
     user.avatar = avatar_data
     session.add(user)
     session.commit()
@@ -309,7 +333,9 @@ async def refresh_token(response: Response, credentials: JwtAuthorizationCredent
         key='refresh_token_cookie',
         value=refresh_token,
         httponly=True,
-        samesite='lax'
+        samesite='lax',
+        secure=COOKIE_SECURE,
+        path='/'
     )
     return TokenData(
         access_token=access_token
@@ -321,8 +347,13 @@ async def refresh_token(response: Response, credentials: JwtAuthorizationCredent
     summary='Выход из системы'
 )
 async def logout(response: Response):
-    response.delete_cookie('refresh_token_cookie', path='/')
-    response.delete_cookie('access_token_cookie', path='/')
+    response.delete_cookie(
+        'refresh_token_cookie',
+        path='/',
+        secure=COOKIE_SECURE,
+        httponly=True,
+        samesite='lax'
+    )
     return Message(msg='Выход выполнен')
 
 

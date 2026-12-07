@@ -3,21 +3,16 @@ import { Link as RouterLink, useNavigate } from 'react-router-dom';
 
 import { AppForm } from '@/components/AppForm';
 import { Input } from '@/components/Input';
+import { CodeConfirmDialog } from '@/components/Modals/CodeConfirmDialog';
 import { api } from '@/utils/api';
 import { useAuth } from '@/utils/hooks/useAuth';
 import {
-  Alert,
-  Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-  Link,
-  TextField,
-  Typography,
-} from '@mui/material';
+  getEmailError,
+  getNameError,
+  getPatronymicError,
+  getPasswordError,
+} from '@/utils/validation/auth';
+import { Alert, Box, Button, Link, Typography } from '@mui/material';
 
 type RegisterFormValues = {
   lastName: string;
@@ -39,70 +34,46 @@ const INITIAL_VALUES: RegisterFormValues = {
   confirmPassword: '',
 };
 
-const PASSWORD_SPECIAL_CHARS = '@#$%^&()_+|~-\\{}[]:";\'?,./!';
-
 /** Проверки на клиенте. Окончательную валидацию выполняет сервер. */
 function validate(values: RegisterFormValues): FormErrors {
   const errors: FormErrors = {};
 
-  // Буквы разных языков, пробелы, дефис и апостроф.
-  // Это предварительное правило — согласуйте его с бэкендером.
-  const namePattern = /^\p{L}[\p{L}\p{M}\s'-]*$/u;
+  const lastNameError = getNameError(
+    values.lastName,
+    'Укажите фамилию',
+    'Введите корректную фамилию'
+  );
 
-  const lastName = values.lastName.trim();
-  const firstName = values.firstName.trim();
-  const patronymic = values.patronymic.trim();
-  const email = values.email.trim();
-
-  if (!lastName) {
-    errors.lastName = 'Укажите фамилию';
-  } else if (!namePattern.test(lastName)) {
-    errors.lastName = 'Введите корректную фамилию';
+  if (lastNameError) {
+    errors.lastName = lastNameError;
   }
 
-  if (!firstName) {
-    errors.firstName = 'Укажите имя';
-  } else if (!namePattern.test(firstName)) {
-    errors.firstName = 'Введите корректное имя';
+  const firstNameError = getNameError(
+    values.firstName,
+    'Укажите имя',
+    'Введите корректное имя'
+  );
+
+  if (firstNameError) {
+    errors.firstName = firstNameError;
   }
 
-  // Отчество необязательно, но если введено — проверяем.
-  if (patronymic && !namePattern.test(patronymic)) {
-    errors.patronymic = 'Введите корректное отчество';
+  const patronymicError = getPatronymicError(values.patronymic);
+
+  if (patronymicError) {
+    errors.patronymic = patronymicError;
   }
 
-  if (!email) {
-    errors.email = 'Укажите почту';
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    errors.email = 'Введите корректный адрес почты';
+  const emailError = getEmailError(values.email);
+
+  if (emailError) {
+    errors.email = emailError;
   }
 
-  if (!values.password) {
-    errors.password = 'Укажите пароль';
-  } else {
-    const passwordErrors: string[] = [];
+  const passwordError = getPasswordError(values.password);
 
-    if (Array.from(values.password).length < 8) {
-      passwordErrors.push('минимум 8 символов');
-    }
-
-    if (!/\p{Lu}/u.test(values.password)) {
-      passwordErrors.push('хотя бы одна заглавная буква');
-    }
-
-    const hasSpecialChar = Array.from(values.password).some((char) =>
-      PASSWORD_SPECIAL_CHARS.includes(char)
-    );
-
-    if (!hasSpecialChar) {
-      passwordErrors.push(
-        'хотя бы один разрешённый спецсимвол: @#$%^&()_+|~-\\{}[]:";\'?,./!'
-      );
-    }
-
-    if (passwordErrors.length > 0) {
-      errors.password = `Пароль: ${passwordErrors.join(', ')}.`;
-    }
+  if (passwordError) {
+    errors.password = passwordError;
   }
 
   if (!values.confirmPassword) {
@@ -125,7 +96,6 @@ export function RegisterPage() {
 
   const [codeId, setCodeId] = useState<string | null>(null);
   const [codeDialogOpen, setCodeDialogOpen] = useState(false);
-  const [code, setCode] = useState('');
   const [codePending, setCodePending] = useState(false);
   const [codeError, setCodeError] = useState<string | null>(null);
 
@@ -167,7 +137,6 @@ export function RegisterPage() {
       }
 
       setCodeId(response.codeId);
-      setCode('');
       setCodeError(null);
 
       // Пароли больше не нужны для подтверждения кода.
@@ -188,9 +157,7 @@ export function RegisterPage() {
     }
   };
 
-  const handleCheckCode = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
+  const handleCheckCode = async (code: string) => {
     if (codePending) return;
 
     if (!codeId) {
@@ -218,7 +185,6 @@ export function RegisterPage() {
 
       startSession(response.accessToken);
 
-      setCode('');
       setCodeId(null);
       setCodeDialogOpen(false);
 
@@ -368,62 +334,17 @@ export function RegisterPage() {
         </Box>
       </Box>
 
-      <Dialog
-        open={codeDialogOpen}
-        onClose={closeCodeDialog}
-        fullWidth
-        maxWidth='xs'
-        aria-labelledby='registration-code-title'
-      >
-        <Box component='form' onSubmit={handleCheckCode}>
-          <DialogTitle id='registration-code-title'>
-            Подтверждение регистрации
-          </DialogTitle>
-
-          <DialogContent>
-            <DialogContentText sx={{ mb: 2 }}>
-              Введите шестизначный код, отправленный на почту.
-            </DialogContentText>
-
-            <TextField
-              autoFocus
-              fullWidth
-              size='small'
-              label='Код подтверждения'
-              value={code}
-              disabled={codePending}
-              error={Boolean(codeError)}
-              helperText={codeError}
-              onChange={(event) => {
-                // Код — строка: начальные нули сохраняются.
-                setCode(event.target.value.replace(/\D/g, '').slice(0, 6));
-                setCodeError(null);
-              }}
-              slotProps={{
-                htmlInput: {
-                  inputMode: 'numeric',
-                  autoComplete: 'one-time-code',
-                  maxLength: 6,
-                },
-              }}
-            />
-          </DialogContent>
-
-          <DialogActions>
-            <Button onClick={closeCodeDialog} disabled={codePending}>
-              Отмена
-            </Button>
-
-            <Button
-              type='submit'
-              variant='contained'
-              disabled={code.length !== 6 || codePending}
-            >
-              {codePending ? 'Проверка...' : 'Подтвердить'}
-            </Button>
-          </DialogActions>
-        </Box>
-      </Dialog>
+      {codeDialogOpen && (
+        <CodeConfirmDialog
+          title='Подтверждение регистрации'
+          description='Введите шестизначный код, отправленный на почту.'
+          pending={codePending}
+          error={codeError}
+          onClose={closeCodeDialog}
+          onCodeChange={() => setCodeError(null)}
+          onSubmit={(code) => void handleCheckCode(code)}
+        />
+      )}
     </>
   );
 }

@@ -19,7 +19,7 @@ import {
   validateProfileName,
   type ProfileNameErrors,
   type ProfileNameValues,
-} from './validation';
+} from '@/utils/validation/auth';
 
 type ChangeNameDialogProps = {
   values: ProfileNameValues;
@@ -72,18 +72,28 @@ export function ChangeNameDialog({ values, onClose }: ChangeNameDialogProps) {
       await api.Profile.changeName({
         last_name: nextValues.lastName,
         first_name: nextValues.firstName,
-        patronymic: nextValues.patronymic,
+        patronymic: nextValues.patronymic || null,
       });
-
-      showToast({ message: 'Данные сохранены', use: 'success' });
-
-      await refreshUser();
-      setSaving(false);
-      onClose();
     } catch (error) {
       setSaving(false);
       setRequestError(getApiErrorMessage(error, 'Не удалось сохранить данные'));
+      return;
     }
+
+    showToast({ message: 'Данные сохранены', use: 'success' });
+
+    try {
+      await refreshUser();
+    } catch {
+      showToast({
+        message:
+          'Данные сохранены, но профиль не обновился. Перезагрузите страницу.',
+        use: 'warning',
+      });
+    }
+
+    setSaving(false);
+    onClose();
   };
 
   return (

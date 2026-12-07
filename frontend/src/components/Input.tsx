@@ -1,9 +1,10 @@
-import { useId, useState, type MouseEvent } from 'react';
+import { useId, useState } from 'react';
 
 import { ValidationContainer } from '@/components/containers/ValidationContainer';
 import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import {
+  Box,
   IconButton,
   InputAdornment,
   TextField,
@@ -102,6 +103,12 @@ export function Input({
           }}
         >
           {label}
+          {required && (
+            <Box component='span' sx={{ color: 'error.main' }} aria-hidden>
+              {' '}
+              *
+            </Box>
+          )}
         </Typography>
       )}
 
@@ -132,16 +139,6 @@ export function Input({
             'aria-label': ariaLabel,
             maxLength,
             readOnly,
-            tabIndex: readOnly ? -1 : undefined,
-            onMouseUp: readOnly
-              ? (event: MouseEvent<HTMLInputElement>) => {
-                  const input = event.currentTarget;
-
-                  if (input.selectionStart === input.selectionEnd) {
-                    input.blur();
-                  }
-                }
-              : undefined,
           },
           input: {
             endAdornment: isPassword ? (

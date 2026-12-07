@@ -17,6 +17,7 @@ type CodeConfirmDialogProps = {
   pending: boolean;
   error: string | null;
   onClose: () => void;
+  onCodeChange?: () => void;
   onSubmit: (code: string) => void;
 };
 
@@ -27,6 +28,7 @@ export function CodeConfirmDialog({
   pending,
   error,
   onClose,
+  onCodeChange,
   onSubmit,
 }: CodeConfirmDialogProps) {
   const titleId = useId();
@@ -72,6 +74,7 @@ export function CodeConfirmDialog({
             onChange={(event) => {
               // Код храним строкой, чтобы сохранить начальные нули.
               setCode(event.target.value.replace(/\D/g, '').slice(0, 6));
+              onCodeChange?.();
             }}
             slotProps={{
               htmlInput: {

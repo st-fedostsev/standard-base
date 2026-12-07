@@ -1,9 +1,9 @@
 import { Navigate } from 'react-router-dom';
 
 import { PageLayout } from '@/App/PageLayout';
-import { ProfileAvatar } from '@/components/frame/ProfileAvatar';
-import { ProfileForm } from '@/components/frame/ProfileForm';
-import { ProfileFrame } from '@/components/frame/ProfileFrame';
+import { ProfileAvatar } from '@/components/Profile/ProfileAvatar';
+import { ProfileForm } from '@/components/Profile/ProfileForm';
+import { ProfileFrame } from '@/components/Profile/ProfileFrame';
 import { useAuth } from '@/utils/hooks/useAuth';
 
 export function ProfilePage() {

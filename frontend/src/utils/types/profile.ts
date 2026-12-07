@@ -2,7 +2,7 @@
 export type ChangeNameRequest = {
   first_name: string;
   last_name: string;
-  patronymic: string;
+  patronymic: string | null;
 };
 
 export type ChangeEmailRequest = {

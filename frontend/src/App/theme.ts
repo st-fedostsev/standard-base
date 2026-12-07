@@ -1,6 +1,22 @@
 // src/App/theme.ts
 import { createTheme } from '@mui/material/styles';
 
+declare module '@mui/material/styles' {
+  interface Palette {
+    profileField: {
+      background: string;
+      border: string;
+    };
+  }
+
+  interface PaletteOptions {
+    profileField?: {
+      background: string;
+      border: string;
+    };
+  }
+}
+
 const ACCENT = 'rgba(25, 118, 210, 1)'; // акцент из презентации
 const ACCENT_HOVER = '#1976D214)';
 
@@ -14,6 +30,10 @@ export const theme = createTheme({
     action: {
       hover: 'rgba(25, 118, 210, 0.08)',
       selected: '#1976D226',
+    },
+    profileField: {
+      background: '#D9D9D9',
+      border: '#BDBDBD',
     },
   },
   typography: {

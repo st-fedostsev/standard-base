@@ -2,10 +2,12 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Input } from '@/components/Input';
+import { CodeConfirmDialog } from '@/components/Modals/CodeConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { api } from '@/utils/api';
 import { getApiErrorMessage } from '@/utils/api/errors';
 import { useAuth } from '@/utils/hooks/useAuth';
+import { getEmailError } from '@/utils/validation/auth';
 import {
   Alert,
   Box,
@@ -15,9 +17,6 @@ import {
   DialogContent,
   DialogTitle,
 } from '@mui/material';
-
-import { CodeConfirmDialog } from './CodeConfirmDialog';
-import { getEmailError } from './validation';
 
 type ChangeEmailDialogProps = {
   currentEmail: string;
@@ -62,7 +61,7 @@ export function ChangeEmailDialog({
 
     const nextEmail = email.trim();
 
-    if (nextEmail.toLowerCase() === currentEmail.trim().toLowerCase()) {
+    if (nextEmail === currentEmail.trim()) {
       setRequestError('Новая почта совпадает с текущей');
       return;
     }
@@ -108,7 +107,7 @@ export function ChangeEmailDialog({
       });
 
       // Смена почты увеличивает credential_updates и отзывает текущий токен.
-      await logout();
+      logout();
       onClose();
       navigate('/login', { replace: true });
     } catch (error) {
@@ -131,6 +130,7 @@ export function ChangeEmailDialog({
         pending={codePending}
         error={codeError}
         onClose={closeDialog}
+        onCodeChange={() => setCodeError(null)}
         onSubmit={(code) => void handleConfirm(code)}
       />
     );

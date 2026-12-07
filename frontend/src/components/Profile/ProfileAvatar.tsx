@@ -59,16 +59,28 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
 
     try {
       await api.Profile.changeAvatar(file);
-      await refreshUser();
-      showToast({ message: 'Фото профиля обновлено', use: 'success' });
     } catch (error) {
       showToast({
         message: getApiErrorMessage(error, 'Не удалось загрузить фото'),
         use: 'error',
       });
-    } finally {
       setUploading(false);
+      return;
     }
+
+    showToast({ message: 'Фото профиля обновлено', use: 'success' });
+
+    try {
+      await refreshUser();
+    } catch {
+      showToast({
+        message:
+          'Фото загружено, но профиль не обновился. Перезагрузите страницу.',
+        use: 'warning',
+      });
+    }
+
+    setUploading(false);
   };
 
   return (

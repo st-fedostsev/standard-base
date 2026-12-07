@@ -2,10 +2,12 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Input } from '@/components/Input';
+import { CodeConfirmDialog } from '@/components/Modals/CodeConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { api } from '@/utils/api';
 import { getApiErrorMessage } from '@/utils/api/errors';
 import { useAuth } from '@/utils/hooks/useAuth';
+import { getPasswordError } from '@/utils/validation/auth';
 import {
   Alert,
   Box,
@@ -15,9 +17,6 @@ import {
   DialogContent,
   DialogTitle,
 } from '@mui/material';
-
-import { CodeConfirmDialog } from './CodeConfirmDialog';
-import { getPasswordError } from './validation';
 
 type ChangePasswordDialogProps = {
   onClose: () => void;
@@ -135,7 +134,7 @@ export function ChangePasswordDialog({ onClose }: ChangePasswordDialogProps) {
       });
 
       // Смена пароля увеличивает credential_updates и отзывает текущий токен.
-      await logout();
+      logout();
       onClose();
       navigate('/login', { replace: true });
     } catch (error) {
@@ -158,6 +157,7 @@ export function ChangePasswordDialog({ onClose }: ChangePasswordDialogProps) {
         pending={codePending}
         error={codeError}
         onClose={closeDialog}
+        onCodeChange={() => setCodeError(null)}
         onSubmit={(code) => void handleConfirm(code)}
       />
     );
