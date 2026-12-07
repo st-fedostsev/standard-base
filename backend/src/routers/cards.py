@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Request, Depends, Security, Response, status, UploadFile, Form
 from sqlmodel import Session, select, column, or_, and_, func
 from database.session import get_session
-from models import User, AuthCode, UserRole, Card, CardCategory, CardVisibility, LogEvent, LogName, LogStatus, LogCategory
+from models import User, AuthCode, UserRole, Card, CardCategory, CardStatus, CardVisibility, LogEvent, LogName, LogStatus, LogCategory
 from notifiers.email_notifier import EmailNotifier, get_email_notifier
 from schemas.cards import *
 from schemas.common import Message
@@ -117,7 +117,10 @@ async def get_cards(
     session: Session = Depends(get_session), 
     credentials: JwtAuthorizationCredentials = Security(access_security)
 ):
-    q = select(Card).where(Card.visibility == CardVisibility.public)
+    q = select(Card).where(and_(
+        Card.visibility == CardVisibility.public,
+        Card.status == CardStatus.published,
+    ))
     if credentials is not None:
         user_id = uuid.UUID(credentials['id'])
         user_q = select(User).where(User.id == user_id)
@@ -127,13 +130,32 @@ async def get_cards(
             return Message(msg='Пользователь не найден')
 
         if user.role == UserRole.author:
-            q = select(Card).where(or_(Card.visibility == CardVisibility.public, Card.visibility == CardVisibility.protected, and_(Card.visibility == CardVisibility.private, Card.author_id == user.id)))
+            q = select(Card).where(and_(
+                or_(
+                    Card.visibility == CardVisibility.public,
+                    Card.visibility == CardVisibility.protected,
+                    and_(Card.visibility == CardVisibility.private, Card.author_id == user.id),
+                ),
+                or_(
+                    Card.status == CardStatus.published,
+                    Card.author_id == user.id,
+                ),
+            ))
         elif user.role == UserRole.admin:
             q = select(Card)
         elif user.role == UserRole.auth_guest:
-            q = select(Card).where(or_(Card.visibility == CardVisibility.public, Card.visibility == CardVisibility.protected))
+            q = select(Card).where(and_(
+                or_(
+                    Card.visibility == CardVisibility.public,
+                    Card.visibility == CardVisibility.protected,
+                ),
+                Card.status == CardStatus.published,
+            ))
         else:
-            q = select(Card).where(Card.visibility == CardVisibility.public)
+            q = select(Card).where(and_(
+                Card.visibility == CardVisibility.public,
+                Card.status == CardStatus.published,
+            ))
 
     if card_get_data.created_from is not None:
         q = q.where(Card.created_at >= card_get_data.created_from)
@@ -147,6 +169,8 @@ async def get_cards(
         q = q.where(column('status').in_(card_get_data.statuses))
     if card_get_data.categories is not None:
         q = q.where(column('category_id').in_(card_get_data.categories))
+    if card_get_data.visibilities is not None:
+        q = q.where(column('visibility').in_(card_get_data.visibilities))
 
     count = session.exec(
         select(func.count()).select_from(q.subquery())
