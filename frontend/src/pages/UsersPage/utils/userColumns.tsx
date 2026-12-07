@@ -1,10 +1,21 @@
 import { CellLines, SORT_LABELS, type Column } from '@/components/DataTable';
 import { TruncatedText } from '@/components/TruncatedText';
+import { formatRuDate, toIsoDate } from '@/utils/date';
 import type { AdminUser } from '@/utils/types/moderation';
 import { ROLE_LABELS } from '@/utils/types/roles';
 import { Avatar, Stack, Typography } from '@mui/material';
 
 import { getUserInitials, getUserName } from './userUtils';
+
+function formatUserDate(value: string): string {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return '—';
+  }
+
+  return formatRuDate(toIsoDate(date));
+}
 
 export const USER_COLUMNS: Column<AdminUser>[] = [
   {
@@ -50,6 +61,16 @@ export const USER_COLUMNS: Column<AdminUser>[] = [
     sortLabels: SORT_LABELS.text,
     render: (user) => (
       <Typography variant='body2'>{ROLE_LABELS[user.role]}</Typography>
+    ),
+  },
+  {
+    key: 'created',
+    title: 'Дата добавления',
+    width: 150,
+    sortValue: (user) => new Date(user.createdAt).getTime(),
+    sortLabels: SORT_LABELS.dateNewFirst,
+    render: (user) => (
+      <Typography variant='body2'>{formatUserDate(user.createdAt)}</Typography>
     ),
   },
 ];
