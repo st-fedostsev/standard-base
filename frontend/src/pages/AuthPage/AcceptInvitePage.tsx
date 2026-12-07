@@ -203,9 +203,22 @@ export function AcceptInvitePage() {
           <>
             <Typography
               variant='body2'
-              sx={{ color: 'text.secondary', textAlign: 'center', mb: 2 }}
+              sx={{ color: 'text.secondary', textAlign: 'center', mb: 1 }}
             >
               Заполните данные и задайте пароль для входа.
+            </Typography>
+
+            <Typography
+              variant='caption'
+              component='p'
+              sx={{
+                color: 'text.secondary',
+                textAlign: 'center',
+                mb: 2,
+              }}
+            >
+              Ссылка имеет ограниченный срок действия. Если она перестала
+              работать, запросите новое приглашение у администратора.
             </Typography>
 
             <AppForm onSubmit={handleSubmit}>
