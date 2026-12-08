@@ -37,7 +37,7 @@ function parseErrorBody(body: unknown, status: number): ParsedError {
   if (typeof detail === 'string') {
     return { ...fallback, message: detail, traceId };
   }
-  if (typeof msg === 'string') {
+  if (typeof msg === 'string' && msg) {
     return { ...fallback, message: msg, traceId };
   }
   return { ...fallback, traceId };
