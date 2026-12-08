@@ -83,3 +83,27 @@ class GetEventLogsResult(BaseModel):
 class GetEventLogsResultWithCount(BaseModel):
     count: int
     result: list[GetEventLogsResult]
+
+class InviteUserData(BaseModel):
+    email: str
+    role: UserRole
+
+class GetInvitesData(BaseModel):
+    created_from: Optional[datetime.datetime]
+    created_to: Optional[datetime.datetime]
+    email: Optional[str]
+    role: Optional[UserRole]
+    limit: int
+    offset: int
+
+class GetInvitesResult(BaseModel):
+    created_at: datetime.datetime
+    email: str
+    role: UserRole
+
+class GetInvitesResultWithCount(BaseModel):
+    count: int
+    result: list[GetInvitesResult]
+
+class RevokeInviteData(BaseModel):
+    email: str
