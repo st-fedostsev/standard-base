@@ -4,6 +4,7 @@ import enum
 from .guid import GUID
 import datetime
 from typing import Dict
+from decouple import config
 import pyotp
 
 class UserRole(str, enum.Enum):
@@ -62,7 +63,7 @@ class AuthCode(SQLModel, table=True):
 
         return code
 
-INVIDE_CODE_VALID_FOR = 24 # hours
+INVITE_CODE_VALID_FOR = config('invite_ttl_hours', default=168, cast=int) # hours
 
 class InviteCode(SQLModel, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, sa_column=Column(GUID, primary_key=True))
