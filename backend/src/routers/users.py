@@ -1,18 +1,19 @@
 from fastapi import APIRouter, Request, Depends, Security, Response, status, Cookie, UploadFile
 from sqlmodel import Session, select
+from sqlalchemy.exc import IntegrityError
 from database.session import get_session
-from models import User, AuthCode, AuthCodeType, AUTH_CODE_VALID_FOR, AUTH_CODE_MAX_TRIES, Notification
+from models import User, UserRole, AuthCode, AuthCodeType, AUTH_CODE_VALID_FOR, AUTH_CODE_MAX_TRIES, Notification
 from pwdlib import PasswordHash
 from notifiers.email_notifier import EmailNotifier, get_email_notifier
 from schemas.users import *
 from schemas.common import Message
 from auth.auth_handler import access_security, refresh_security
 from fastapi_jwt import JwtAuthorizationCredentials
-from datetime import timedelta
-from decouple import config
+from settings import COOKIE_SECURE
 import uuid
 import pyotp
 import asyncio
+import math
 from datetime import datetime, timezone, timedelta
 import base64
 
@@ -40,6 +41,32 @@ router = APIRouter(
 )
 
 pwd_context = PasswordHash.recommended()
+MAX_AVATAR_SIZE = 5 * 1024 * 1024
+
+
+def _detect_image_mime(data: bytes) -> str | None:
+    if data.startswith(b'\xff\xd8\xff'):
+        return 'image/jpeg'
+    if data.startswith(b'\x89PNG\r\n\x1a\n'):
+        return 'image/png'
+    if len(data) >= 12 and data[:4] == b'RIFF' and data[8:12] == b'WEBP':
+        return 'image/webp'
+    return None
+
+
+def _code_expires_at(code: AuthCode) -> datetime:
+    created_at = code.created_at
+    # SQLite и TIMESTAMP без часового пояса возвращают дату без tzinfo.
+    # AuthCode.create_code_for_user сохраняет время в UTC.
+    if created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=timezone.utc)
+    return created_at + timedelta(minutes=AUTH_CODE_VALID_FOR)
+
+
+def _code_id_response(code: AuthCode) -> CodeIdData:
+    expires_at = _code_expires_at(code)
+    remaining = (expires_at - datetime.now(timezone.utc)).total_seconds()
+    return CodeIdData(code_id=code.id, expires_in=max(0, math.ceil(remaining)))
 
 @router.post(
     '/register',
@@ -50,37 +77,63 @@ async def register_user(
     session: Session = Depends(get_session), 
     notifier: EmailNotifier = Depends(get_email_notifier)
 ):
-    user = session.exec(select(User).where(User.email == register_data.email).where(User.email_verified == True)).first()
-    if user is not None:
+    user = session.exec(select(User).where(User.email == register_data.email)).first()
+    if user is not None and (
+        user.email_verified or user.role != UserRole.guest
+    ):
         response.status_code = status.HTTP_400_BAD_REQUEST
         return Message(msg='Пользователь уже зарегистрирован')
 
-    user = User(
-        last_name=register_data.last_name, 
-        first_name=register_data.first_name,
-        patronymic=register_data.patronymic,
-        email=register_data.email,
-        password_hash=pwd_context.hash(register_data.password)
-    )
-    
-    session.add(user)
-    session.commit()
+    password_hash = pwd_context.hash(register_data.password)
+    if user is None:
+        user = User(
+            last_name=register_data.last_name,
+            first_name=register_data.first_name,
+            patronymic=register_data.patronymic,
+            email=register_data.email,
+            password_hash=password_hash
+        )
+    else:
+        # Повторная регистрация до подтверждения почты: обновляем данные,
+        # а создание нового кода аннулирует предыдущий.
+        user.last_name = register_data.last_name
+        user.first_name = register_data.first_name
+        user.patronymic = register_data.patronymic
+        user.password_hash = password_hash
 
-    code = await AuthCode.create_code_for_user(session, user.id, AuthCodeType.auth)
+    session.add(user)
+    try:
+        code = await AuthCode.create_code_for_user(session, user.id, AuthCodeType.auth)
+    except IntegrityError:
+        session.rollback()
+        response.status_code = status.HTTP_400_BAD_REQUEST
+        return Message(msg='Пользователь уже зарегистрирован')
+
     asyncio.create_task(notifier.notify_code(register_data.email, 'Регистрация', str(code.code_otp), str(AUTH_CODE_VALID_FOR)))
 
-    return CodeIdData(code_id=code.id)
+    return _code_id_response(code)
 
 @router.post(
     '/check_code',
     summary='Проверить 2FA-код'
 )
-async def check_code(response: Response, code_data: CodeData, session: Session = Depends(get_session)):
+async def check_code(
+    response: Response,
+    code_data: CodeData,
+    session: Session = Depends(get_session),
+    notifier: EmailNotifier = Depends(get_email_notifier)
+):
     q = select(AuthCode).where(AuthCode.id == code_data.code_id) #.where(AuthCode.code_otp == code_data.code_otp)
     code = session.exec(q).first()
     if code is None:
-        response.status_code = status.HTTP_400_BAD_REQUEST
-        return Message(msg='Неверный код')
+        response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+        return Message(msg='Код больше не действует. Запросите новый код.')
+
+    if datetime.now(timezone.utc) >= _code_expires_at(code):
+        session.delete(code)
+        session.commit()
+        response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+        return Message(msg='Срок действия кода истёк')
 
     if code.code_otp != code_data.code_otp:
         code.tries += 1
@@ -101,20 +154,7 @@ async def check_code(response: Response, code_data: CodeData, session: Session =
         response.status_code = status.HTTP_404_NOT_FOUND
         return Message(msg='Пользователь не найден')
 
-    code_timed_out = False
-    now = datetime.now(timezone.utc)
-    if (now - code.created_at) >= timedelta(minutes=AUTH_CODE_VALID_FOR):
-        code_timed_out = True
-
     if code.auth_code_type == AuthCodeType.auth:
-        if code_timed_out:
-            session.delete(code)
-            if not user.email_verified:
-                session.delete(user)
-            session.commit()
-            response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
-            return Message(msg='Срок действия кода истек')
-
         user.email_verified = True
         session.add(user)
         session.delete(code)
@@ -129,30 +169,64 @@ async def check_code(response: Response, code_data: CodeData, session: Session =
         refresh_token = refresh_security.create_refresh_token(subject=subject)
         response.set_cookie(
             key='refresh_token_cookie',
-            value=refresh_token
+            value=refresh_token,
+            httponly=True,
+            samesite='lax',
+            secure=COOKIE_SECURE,
+            path='/'
         )
         return TokenData(
             access_token=access_token
         )
     elif code.auth_code_type == AuthCodeType.email_change:
-        if code_timed_out:
+        new_email = code.new_data.get('email')
+        stage = code.new_data.get('stage', 'current')
+
+        if not isinstance(new_email, str) or not new_email:
             session.delete(code)
             session.commit()
             response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
-            return Message(msg='Срок действия кода истек')
-        user.email = code.new_data['email']
-        user.email_verified = False
+            return Message(msg='Некорректные данные смены почты')
+
+        q = select(User).where(User.email == new_email)
+        existing_user = session.exec(q).first()
+        if existing_user is not None and existing_user.id != user.id:
+            session.delete(code)
+            session.commit()
+            response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+            return Message(msg='Почта уже используется')
+
+        if stage != 'new':
+            # Первый шаг: старая почта подтверждена, отправляем код на новую.
+            next_code = await AuthCode.create_code_for_user(
+                session,
+                user.id,
+                AuthCodeType.email_change,
+                {'email': new_email, 'stage': 'new'}
+            )
+            asyncio.create_task(notifier.notify_code(
+                new_email,
+                'Подтверждение новой почты',
+                str(next_code.code_otp),
+                str(AUTH_CODE_VALID_FOR)
+            ))
+            return _code_id_response(next_code)
+
+        user.email = new_email
+        user.email_verified = True
         user.credential_updates += 1
         session.add(user)
         session.delete(code)
-        session.commit()
+
+        try:
+            session.commit()
+        except IntegrityError:
+            session.rollback()
+            response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+            return Message(msg='Почта уже используется')
+
         return Message(msg='Данные сохранены')
     elif code.auth_code_type == AuthCodeType.password_change:
-        if code_timed_out:
-            session.delete(code)
-            session.commit()
-            response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
-            return Message(msg='Срок действия кода истек')
         user.password_hash = code.new_data['password']
         user.credential_updates += 1
         session.add(user)
@@ -184,6 +258,10 @@ async def change_email(
         response.status_code = status.HTTP_404_NOT_FOUND
         return Message(msg='Пользователь не найден')
     
+    if change_email_data.new_email == user.email:
+        response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+        return Message(msg='Новая почта совпадает с текущей')
+
     q = select(User).where(User.email == change_email_data.new_email)
     existing_user = session.exec(q).first()
     if existing_user is not None:
@@ -194,12 +272,12 @@ async def change_email(
         session, 
         user.id, 
         AuthCodeType.email_change, 
-        { 'email': change_email_data.new_email }
+        { 'email': change_email_data.new_email, 'stage': 'current' }
     )
 
     asyncio.create_task(notifier.notify_code(user.email, 'Изменение почты', str(code.code_otp), str(AUTH_CODE_VALID_FOR)))
 
-    return CodeIdData(code_id=code.id)
+    return _code_id_response(code)
 
 @router.post(
     '/change_password',
@@ -234,7 +312,7 @@ async def change_password(
     )
     asyncio.create_task(notifier.notify_code(user.email, 'Изменение пароля', str(code.code_otp), str(AUTH_CODE_VALID_FOR)))
 
-    return CodeIdData(code_id=code.id)
+    return _code_id_response(code)
 
 @router.post(
     '/change_name',
@@ -262,7 +340,7 @@ async def change_name(
     if change_name_data.last_name is not None:
         user.last_name = change_name_data.last_name
     if change_name_data.patronymic is not None:
-        user.patronymic = change_name_data.patronymic
+        user.patronymic = change_name_data.patronymic or None
 
     session.add(user)
     session.commit()
@@ -289,7 +367,20 @@ async def change_avatar(
     if user is None:
         return Message(msg='Пользователь не найден')
 
+    if avatar.size is not None and avatar.size > MAX_AVATAR_SIZE:
+        response.status_code = status.HTTP_413_CONTENT_TOO_LARGE
+        return Message(msg='Файл слишком большой. Максимальный размер — 5 МБ')
+
     avatar_data = await avatar.read()
+
+    if len(avatar_data) > MAX_AVATAR_SIZE:
+        response.status_code = status.HTTP_413_CONTENT_TOO_LARGE
+        return Message(msg='Файл слишком большой. Максимальный размер — 5 МБ')
+
+    if _detect_image_mime(avatar_data) is None:
+        response.status_code = status.HTTP_400_BAD_REQUEST
+        return Message(msg='Недопустимый формат изображения')
+
     user.avatar = avatar_data
     session.add(user)
     session.commit()
@@ -305,11 +396,32 @@ async def refresh_token(response: Response, credentials: JwtAuthorizationCredent
     refresh_token = refresh_security.create_refresh_token(subject=credentials.subject, expires_delta=timedelta(days=2))
     response.set_cookie(
         key='refresh_token_cookie',
-        value=refresh_token
+        value=refresh_token,
+        httponly=True,
+        samesite='lax',
+        secure=COOKIE_SECURE,
+        path='/'
     )
     return TokenData(
         access_token=access_token
     )
+
+
+@router.post(
+    '/logout',
+    summary='Выход из системы'
+)
+async def logout(request: Request, response: Response):
+    # Без refresh-cookie запрос считается CSRF-попыткой и ничего не удаляет.
+    if request.cookies.get('refresh_token_cookie'):
+        response.delete_cookie(
+            'refresh_token_cookie',
+            path='/',
+            secure=COOKIE_SECURE,
+            httponly=True,
+            samesite='lax'
+        )
+    return Message(msg='Выход выполнен')
 
 
 @router.post(
@@ -328,7 +440,7 @@ async def login_user(login_data: LoginData, session: Session = Depends(get_sessi
     code = await AuthCode.create_code_for_user(session, user.id, AuthCodeType.auth)
     asyncio.create_task(notifier.notify_code(login_data.email, 'Вход', str(code.code_otp), str(AUTH_CODE_VALID_FOR)))
 
-    return CodeIdData(code_id=code.id)
+    return _code_id_response(code)
 
 @router.get(
     '/me',

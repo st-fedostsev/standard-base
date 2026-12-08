@@ -173,7 +173,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     [queryClient]
   );
 
-  const logout = useCallback(async () => {
+  const logout = useCallback(() => {
     const revision = ++authRevisionRef.current;
 
     meUnauthorizedRecoveryRef.current = false;
@@ -185,11 +185,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
       revision,
     });
 
-    await queryClient.cancelQueries();
+    void queryClient.cancelQueries();
     queryClient.clear();
 
-    // Refresh-cookie должен удалять или отзывать backend,
-    // когда появится logout endpoint.
+    // Локальная сессия уже очищена; запрос удаляет HttpOnly-cookie,
+    // но не должен задерживать выход из интерфейса.
+    void api.Auth.logout().catch(() => undefined);
   }, [queryClient]);
 
   useEffect(() => {
@@ -211,7 +212,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     // и показываем приложение как гостю.
     if (isForbidden(currentUserQuery.error)) {
       meUnauthorizedRecoveryRef.current = false;
-      void logout();
+      logout();
       return;
     }
 
@@ -228,7 +229,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
     // Повторный /me снова вернул 401 — завершаем сессию.
     meUnauthorizedRecoveryRef.current = false;
-    void logout();
+    logout();
   }, [
     currentUserQuery.error,
     currentUserQuery.isSuccess,

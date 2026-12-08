@@ -9,6 +9,7 @@ import type {
   RegisterResponse,
 } from '@/utils/types/auth';
 import type { CurrentUser } from '@/utils/types/user';
+import { getAvatarMimeType } from '@/utils/avatar';
 
 type CurrentUserResponse = CurrentUser & {
   avatar?: string | null;
@@ -21,7 +22,9 @@ function normalizeCurrentUser(data: CurrentUserResponse): CurrentUser {
 
   return {
     ...rest,
-    avatarUrl: avatar ? `data:image/jpeg;base64,${avatar}` : null,
+    avatarUrl: avatar
+      ? `data:${getAvatarMimeType(avatar)};base64,${avatar}`
+      : null,
   };
 }
 
@@ -85,5 +88,10 @@ export class AuthApi {
     }
 
     return data.accessToken;
+  };
+
+  /** Завершает сессию на сервере и удаляет refresh-cookie. */
+  logout = async (): Promise<void> => {
+    await this.http.post('/users/logout', undefined, { timeout: 5000 });
   };
 }

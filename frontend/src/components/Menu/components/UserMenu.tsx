@@ -35,8 +35,6 @@ export function UserMenu({ rail, expanded, popupWidth }: UserMenuProps) {
 
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
-  const [logoutPending, setLogoutPending] = useState(false);
-  const [logoutError, setLogoutError] = useState(false);
 
   const firstName = user?.firstName?.trim() ?? '';
   const lastName = user?.lastName?.trim() ?? '';
@@ -95,21 +93,10 @@ export function UserMenu({ rail, expanded, popupWidth }: UserMenuProps) {
     };
   }, [anchor, isOpen, menuId]);
 
-  const handleLogout = async () => {
-    if (logoutPending) return;
-
-    setLogoutPending(true);
-    setLogoutError(false);
-
-    try {
-      await logout();
-      setIsOpen(false);
-      navigate('/base', { replace: true });
-    } catch {
-      setLogoutError(true);
-    } finally {
-      setLogoutPending(false);
-    }
+  const handleLogout = () => {
+    logout();
+    setIsOpen(false);
+    navigate('/base', { replace: true });
   };
 
   return (
@@ -150,7 +137,6 @@ export function UserMenu({ rail, expanded, popupWidth }: UserMenuProps) {
         aria-controls={isOpen ? menuId : undefined}
         onClick={(event) => {
           setAnchor(event.currentTarget);
-          setLogoutError(false);
           setIsOpen(true);
         }}
       >
@@ -213,24 +199,22 @@ export function UserMenu({ rail, expanded, popupWidth }: UserMenuProps) {
       >
         {user ? (
           [
-            <Divider key='divider' sx={menuDividerSx} />,
-
             <MenuItem
-              key='logout'
+              key='profile'
               sx={menuItemSx}
-              disabled={logoutPending}
-              onClick={() => void handleLogout()}
+              onClick={() => {
+                setIsOpen(false);
+                navigate('/profile');
+              }}
             >
-              {logoutPending ? 'Выход...' : 'Выйти'}
+              Личный кабинет
             </MenuItem>,
 
-            ...(logoutError
-              ? [
-                  <MenuItem key='logout-error' disabled>
-                    Не удалось выполнить выход
-                  </MenuItem>,
-                ]
-              : []),
+            <Divider key='divider' sx={menuDividerSx} />,
+
+            <MenuItem key='logout' sx={menuItemSx} onClick={handleLogout}>
+              Выйти
+            </MenuItem>,
           ]
         ) : (
           <MenuItem

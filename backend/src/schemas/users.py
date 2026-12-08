@@ -16,6 +16,7 @@ class LoginData(BaseModel):
 
 class CodeIdData(BaseModel):
     code_id: uuid.UUID
+    expires_in: int
 
 class CodeData(BaseModel):
     code_id: uuid.UUID

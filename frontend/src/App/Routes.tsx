@@ -10,6 +10,7 @@ import { LoginPage } from '@/pages/AuthPage/LoginPage';
 import { RegisterPage } from '@/pages/AuthPage/RegisterPage';
 import { GlobalRouterErrorPage } from '@/pages/ErrorPage/GlobalRouterErrorPage';
 import { ModerationPage } from '@/pages/ModerationPage/ModerationPage';
+import { ProfilePage } from '@/pages/ProfilePage/ProfilePage';
 import { UsersPage } from '@/pages/UsersPage/UsersPage';
 
 import { CardsPage } from '../pages/CardPage/CardsPage';
@@ -29,6 +30,7 @@ export const router = createBrowserRouter(
         <Route path='base' element={<CardsPage />} />
         <Route path='moderation' element={<ModerationPage />} />
         <Route path='users' element={<UsersPage />} />
+        <Route path='profile' element={<ProfilePage />} />
       </Route>
     </Route>
   )

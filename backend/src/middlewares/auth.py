@@ -20,6 +20,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         '/users/check_code', 
         '/users/login', 
         '/users/refresh',
+        '/users/logout',
         '/cards/get',
         '/cards/categories',
         '/cards/get_cards',
