@@ -1,7 +1,9 @@
 import {
   CARD_STATUS_OPTIONS,
+  CARD_VISIBILITIES,
   DEFAULT_CARD_FILTERS,
   type CardFilters,
+  type CardVisibility,
 } from '@/utils/types/cards';
 import {
   readDateRangeParam,
@@ -16,6 +18,8 @@ const CARD_STATUSES = new Set(
   CARD_STATUS_OPTIONS.map((option) => option.value)
 );
 
+const CARD_VISIBILITY_VALUES = new Set<string>(CARD_VISIBILITIES);
+
 /** Собирает фильтры карточек из query-параметров. */
 export function parseCardFilters(params: URLSearchParams): CardFilters {
   return {
@@ -25,6 +29,9 @@ export function parseCardFilters(params: URLSearchParams): CardFilters {
     ),
     category: readListParam(params, 'category'),
     authorIds: readListParam(params, 'authorIds'),
+    visibility: readListParam(params, 'visibility').filter(
+      (value): value is CardVisibility => CARD_VISIBILITY_VALUES.has(value)
+    ),
     created: readDateRangeParam(
       params,
       'createdFrom',
@@ -45,6 +52,7 @@ export function applyCardFilters(
   writeListParam(next, 'status', filters.status);
   writeListParam(next, 'category', filters.category);
   writeListParam(next, 'authorIds', filters.authorIds);
+  writeListParam(next, 'visibility', filters.visibility);
   writeDateRangeParam(next, 'createdFrom', 'createdTo', filters.created);
 
   return next;

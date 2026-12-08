@@ -1,5 +1,6 @@
 import {
   CARD_STATUS_OPTIONS,
+  CARD_VISIBILITY_LABELS,
   type CardAuthor,
   type CardCategory,
 } from '@/utils/types/cards';
@@ -29,6 +30,7 @@ export function createCardFilterDefs(
       key: 'status',
       label: 'Статус',
       options: CARD_STATUS_OPTIONS,
+      roles: [ROLES.Author, ROLES.Admin],
       width: 200,
     },
     {
@@ -52,6 +54,17 @@ export function createCardFilterDefs(
       searchable: true,
       roles: [ROLES.Admin],
       width: 220,
+    },
+    {
+      type: 'multiselect',
+      key: 'visibility',
+      label: 'Доступ',
+      options: Object.entries(CARD_VISIBILITY_LABELS).map(([value, label]) => ({
+        value,
+        label,
+      })),
+      roles: [ROLES.Admin],
+      width: 200,
     },
   ];
 }

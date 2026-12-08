@@ -36,7 +36,7 @@ import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import { Button, Typography } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { CARD_COLUMNS } from './utils/cardColumns';
+import { createCardColumns } from './utils/cardColumns';
 import { createCardFilterDefs } from './utils/cardFilterDefs';
 import { applyCardFilters, parseCardFilters } from './utils/cardFiltersUrl';
 import { filterCards } from './utils/filterCards';
@@ -49,7 +49,12 @@ export function CardsPage() {
   const canSelect = hasAccess(role, [ROLES.Author, ROLES.Admin]);
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const filters = useMemo(() => parseCardFilters(searchParams), [searchParams]);
+  const filters = useMemo(() => {
+    const parsed = parseCardFilters(searchParams);
+
+    // «Доступ» — админский фильтр, из URL у остальных ролей его игнорируем.
+    return role === ROLES.Admin ? parsed : { ...parsed, visibility: [] };
+  }, [searchParams, role]);
   const [selection, setSelection] =
     useState<TableSelection>(createEmptySelection);
   const [addCardOpen, setAddCardOpen] = useState(false);
@@ -112,9 +117,9 @@ export function CardsPage() {
     [categories, authors]
   );
 
-  const countLabel = hasFilters
-    ? `Найдено: ${rows.length}`
-    : `Материалов: ${totalCount}`;
+  const columns = useMemo(() => createCardColumns(role), [role]);
+
+  const countLabel = `${hasFilters ? 'Найдено' : 'Материалов'}: ${totalCount}`;
 
   const isPageEmpty =
     !isInitialLoading && !isInitialError && !hasNextPage && rows.length === 0;
@@ -231,7 +236,7 @@ export function CardsPage() {
                 </Typography>
               ) : null
             }
-            columns={CARD_COLUMNS}
+            columns={columns}
             rows={rows}
             getRowId={(card) => card.id}
             totalMatchingCount={rows.length}

@@ -40,6 +40,7 @@ function createRequest(filters: CardFilters, offset: number): GetCardsRequest {
     author_ids: filters.authorIds.length > 0 ? filters.authorIds : null,
     statuses: statuses.length > 0 ? statuses : null,
     categories: filters.category.length > 0 ? filters.category : null,
+    visibilities: filters.visibility.length > 0 ? filters.visibility : null,
     limit: PAGE_SIZE,
     offset,
   };
@@ -86,6 +87,7 @@ export function useCardsPageData(filters: CardFilters) {
         status: filters.status,
         category: filters.category,
         authorIds: filters.authorIds,
+        visibility: filters.visibility,
       },
     ],
 
