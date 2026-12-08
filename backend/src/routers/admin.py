@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Request, Depends, Security, Response, status, Cookie, UploadFile
 from sqlmodel import Session, select, func, or_, column
 from database.session import get_session
-from models import User, UserRole, Card, CardCategory, LogEvent
-from notifiers.email_notifier import EmailNotifier, get_email_notifier
+from models import User, UserRole, Card, CardCategory, LogEvent, InviteCode, INVITE_CODE_VALID_FOR
+from notifiers.email_notifier import EmailNotifier, BaseNotifier, get_email_notifier
 from schemas.admin import *
 from schemas.common import Message
 from auth.auth_handler import access_security, refresh_security
@@ -385,3 +385,111 @@ async def get_event_logs(
         ))
 
     return GetEventLogsResultWithCount(count=count, result=result)
+
+@router.post(
+    '/invite_user',
+    summary='Пригласить пользователя'
+)
+async def invite_user(
+    response: Response, 
+    invite_user_data: InviteUserData, 
+    session: Session = Depends(get_session), 
+    credentials: JwtAuthorizationCredentials = Security(access_security),
+    notifier: EmailNotifier = Depends(get_email_notifier)
+):
+    user = try_get_user_if_admin(session, credentials)
+    if not user:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Доступ запрещен')
+    
+    q = select(User).where(User.email == invite_user_data.email)
+    target_user = session.exec(q).first()
+    if target_user is not None:
+        response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+        return Message(msg='Пользователь уже зарегистрирован')
+
+    q = select(InviteCode).where(InviteCode.email == invite_user_data.email)
+    invites = session.exec(q).all()
+    session.delete_all(invites)
+    session.commit()
+
+    code = InviteCode(
+        email=invite_user_data.email,
+        role=invite_user_data.role
+    )
+
+    await notifier.notify_invite(
+        invite_user_data.email, 
+        'Вы приглашены в систему "База Стандартов и Лучших Практик"',
+        str(code.id),
+        INVITE_CODE_VALID_FOR
+    )
+    session.add(code)
+    session.commit()
+
+    return Message(msg='Приглашение отправлено')
+
+@router.post(
+    '/get_invites',
+    summary='Получить список отправленных приглашений'
+)
+async def get_invites(
+    response: Response, 
+    get_invites_data: GetInvitesData, 
+    session: Session = Depends(get_session), 
+    credentials: JwtAuthorizationCredentials = Security(access_security)
+):
+    user = try_get_user_if_admin(session, credentials)
+    if not user:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Доступ запрещен')
+    
+    q = select(InviteCode)
+
+    if get_invites_data.created_from is not None:
+        q = q.where(InviteCode.created_at >= get_invites_data.created_from)
+    if get_invites_data.created_to is not None:
+        q = q.where(InviteCode.created_at < get_invites_data.created_to)
+    if get_invites_data.email is not None:
+        q = q.where(InviteCode.email == get_invites_data.email)
+    if get_invites_data.role is not None:
+        q = q.where(InviteCode.role == get_invites_data.role)
+
+    count = session.exec(
+        select(func.count()).select_from(q.subquery())
+    ).one()
+
+    q = q.offset(get_invites_data.offset).limit(get_invites_data.limit)
+    invites = session.exec(q).all()
+
+    result = []
+    for invite in invites:
+        result.append(GetInvitesResult(
+            created_at=invite.created_at,
+            email=invite.email,
+            role=invite.role
+        ))
+
+    return GetInvitesResultWithCount(count=count, result=result)
+
+@router.post(
+    '/revoke_invite',
+    summary='Отозвать приглашение'
+)
+async def revoke_invite(
+    response: Response, 
+    revoke_invite_data: RevokeInviteData, 
+    session: Session = Depends(get_session), 
+    credentials: JwtAuthorizationCredentials = Security(access_security)
+):
+    user = try_get_user_if_admin(session, credentials)
+    if not user:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Доступ запрещен')
+    
+    q = select(InviteCode).where(InviteCode.email == revoke_invite_data.email)
+    invites = session.exec(q).all()
+    session.delete_all(invites)
+    session.commit()
+
+    return Message(msg='Приглашение отозвано')
