@@ -45,7 +45,8 @@ async def populate_defaults():
                 first_name='Admin',
                 email=config('admin_email'),
                 password_hash=pwd_context.hash(config('admin_password')),
-                role=UserRole.admin
+                role=UserRole.admin,
+                email_verified=True
             )
             session.add(user)
             session.commit()

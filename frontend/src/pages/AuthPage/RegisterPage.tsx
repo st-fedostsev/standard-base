@@ -218,6 +218,12 @@ export function RegisterPage() {
     }
   };
 
+  const closeCodeDialog = () => {
+    if (!codePending) {
+      setCodeDialogOpen(false);
+    }
+  };
+
   const backToRegisterForm = () => {
     if (codePending) return;
 
@@ -339,6 +345,17 @@ export function RegisterPage() {
             </Button>
           </AppForm>
 
+          {codeId && !codeDialogOpen && (
+            <Button
+              fullWidth
+              type='button'
+              onClick={() => setCodeDialogOpen(true)}
+              sx={{ mt: 1 }}
+            >
+              Ввести код подтверждения
+            </Button>
+          )}
+
           <Typography variant='body2' sx={{ textAlign: 'center', mt: 2 }}>
             Уже есть аккаунт?{' '}
             <Link component={RouterLink} to='/login'>
@@ -355,7 +372,7 @@ export function RegisterPage() {
           pending={codePending}
           error={codeError}
           expiresAt={codeExpiresAt ?? undefined}
-          onClose={backToRegisterForm}
+          onClose={closeCodeDialog}
           onBack={backToRegisterForm}
           onCodeChange={() => setCodeError(null)}
           onSubmit={(code) => void handleCheckCode(code)}

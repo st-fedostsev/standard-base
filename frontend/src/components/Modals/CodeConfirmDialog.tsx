@@ -57,13 +57,28 @@ export function CodeConfirmDialog({
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    if (expiresAt === undefined) return;
+    if (expiresAt === undefined || Date.now() >= expiresAt) return;
 
-    const intervalId = window.setInterval(() => {
-      setNow(Date.now());
-    }, 1000);
+    let intervalId: number | undefined;
 
-    return () => window.clearInterval(intervalId);
+    const tick = () => {
+      const current = Date.now();
+
+      setNow(current);
+
+      if (current >= expiresAt && intervalId !== undefined) {
+        window.clearInterval(intervalId);
+        intervalId = undefined;
+      }
+    };
+
+    intervalId = window.setInterval(tick, 1000);
+
+    return () => {
+      if (intervalId !== undefined) {
+        window.clearInterval(intervalId);
+      }
+    };
   }, [expiresAt]);
 
   const remainingSeconds =

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Request, Depends, Security, Response, status, Coo
 from sqlmodel import Session, select
 from sqlalchemy.exc import IntegrityError
 from database.session import get_session
-from models import User, AuthCode, AuthCodeType, AUTH_CODE_VALID_FOR, AUTH_CODE_MAX_TRIES, Notification
+from models import User, UserRole, AuthCode, AuthCodeType, AUTH_CODE_VALID_FOR, AUTH_CODE_MAX_TRIES, Notification
 from pwdlib import PasswordHash
 from notifiers.email_notifier import EmailNotifier, get_email_notifier
 from schemas.users import *
@@ -13,6 +13,7 @@ from settings import COOKIE_SECURE
 import uuid
 import pyotp
 import asyncio
+import math
 from datetime import datetime, timezone, timedelta
 import base64
 
@@ -65,7 +66,7 @@ def _code_expires_at(code: AuthCode) -> datetime:
 def _code_id_response(code: AuthCode) -> CodeIdData:
     expires_at = _code_expires_at(code)
     remaining = (expires_at - datetime.now(timezone.utc)).total_seconds()
-    return CodeIdData(code_id=code.id, expires_in=max(0, int(remaining)))
+    return CodeIdData(code_id=code.id, expires_in=max(0, math.ceil(remaining)))
 
 @router.post(
     '/register',
@@ -77,7 +78,9 @@ async def register_user(
     notifier: EmailNotifier = Depends(get_email_notifier)
 ):
     user = session.exec(select(User).where(User.email == register_data.email)).first()
-    if user is not None and user.email_verified:
+    if user is not None and (
+        user.email_verified or user.role != UserRole.guest
+    ):
         response.status_code = status.HTTP_400_BAD_REQUEST
         return Message(msg='Пользователь уже зарегистрирован')
 
@@ -128,10 +131,6 @@ async def check_code(
 
     if datetime.now(timezone.utc) >= _code_expires_at(code):
         session.delete(code)
-        if code.auth_code_type == AuthCodeType.auth:
-            user = session.exec(select(User).where(User.id == code.user_id)).first()
-            if user is not None and not user.email_verified:
-                session.delete(user)
         session.commit()
         response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
         return Message(msg='Срок действия кода истёк')
