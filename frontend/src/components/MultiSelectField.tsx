@@ -16,6 +16,13 @@ import {
   Typography,
 } from '@mui/material';
 
+import {
+  NON_MODAL_BACKDROP_SX,
+  NON_MODAL_PAPER_PROPS,
+  NON_MODAL_ROOT_PROPS,
+  useDismissOnOutsidePointer,
+} from './nonModal';
+
 type MultiSelectFieldProps = {
   label: string;
   options: readonly FilterOption[];
@@ -65,6 +72,12 @@ export function MultiSelectField({
     setAnchor(null);
     setSearch('');
   };
+
+  useDismissOnOutsidePointer({
+    open,
+    onClose: close,
+    anchorEl: anchor,
+  });
 
   const toggleOption = (optionValue: string) => {
     if (value.includes(optionValue)) {
@@ -133,11 +146,17 @@ export function MultiSelectField({
         onClose={close}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
         transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+        disableScrollLock
+        transitionDuration={0}
         slotProps={{
+          root: NON_MODAL_ROOT_PROPS,
+          backdrop: { sx: NON_MODAL_BACKDROP_SX },
           paper: {
+            ...NON_MODAL_PAPER_PROPS,
             role: 'dialog',
             'aria-label': `Фильтр: ${label}`,
             sx: {
+              ...NON_MODAL_PAPER_PROPS.sx,
               width: 280,
               maxWidth: 'calc(100vw - 32px)',
               maxHeight: 'min(360px, calc(100dvh - 32px))',

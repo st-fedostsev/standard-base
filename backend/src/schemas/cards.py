@@ -38,6 +38,7 @@ class CardGetData(BaseModel):
     author_ids: Optional[list[uuid.UUID]]
     statuses: Optional[list[CardStatus]]
     categories: Optional[list[uuid.UUID]]
+    visibilities: Optional[list[CardVisibility]] = None
     limit: int
     offset: int
 

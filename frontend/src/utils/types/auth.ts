@@ -8,6 +8,7 @@ export type RegisterRequest = {
 
 export type RegisterResponse = {
   codeId: string;
+  expiresIn: number;
 };
 
 export type CheckCodeRequest = {
@@ -26,4 +27,17 @@ export type LoginRequest = {
 
 export type LoginResponse = {
   codeId: string;
+  expiresIn: number;
+};
+
+export type AcceptInviteRequest = {
+  code: string;
+  first_name: string;
+  last_name: string;
+  patronymic?: string;
+  password: string;
+};
+
+export type AcceptInviteResponse = {
+  accessToken: string;
 };

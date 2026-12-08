@@ -14,6 +14,11 @@ import { useCurrentRole } from '@/utils/hooks/useCurrentRole';
 import type { ActionItem } from '@/utils/types/actions';
 import { hasAccess } from '@/utils/types/roles';
 
+import {
+  NON_MODAL_MENU_SLOT_PROPS,
+  useDismissOnOutsidePointer,
+} from './nonModal';
+
 type RowKebabProps = {
   actions: ActionItem[];
   label?: string;
@@ -33,6 +38,12 @@ export function RowKebab({
 }: RowKebabProps) {
   const role = useCurrentRole();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+
+  useDismissOnOutsidePointer({
+    open: Boolean(anchor),
+    onClose: () => setAnchor(null),
+    anchorEl: anchor,
+  });
 
   const visible = actions.filter((action) => hasAccess(role, action.roles));
   if (visible.length === 0) return null;
@@ -69,6 +80,9 @@ export function RowKebab({
         anchorEl={anchor}
         open={Boolean(anchor)}
         onClose={close}
+        disableScrollLock
+        transitionDuration={0}
+        slotProps={NON_MODAL_MENU_SLOT_PROPS}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
       >

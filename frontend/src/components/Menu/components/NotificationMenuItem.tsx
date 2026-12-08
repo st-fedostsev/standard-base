@@ -291,6 +291,10 @@ export function NotificationMenuItem({
         transformOrigin={{ vertical: 'top', horizontal: 'left' }}
         marginThreshold={0}
         slotProps={{
+          root: {
+            disableEnforceFocus: true,
+            sx: { pointerEvents: 'none' },
+          },
           backdrop: {
             invisible: false,
             sx: {
@@ -317,6 +321,7 @@ export function NotificationMenuItem({
               borderRadius: 0,
               bgcolor: '#fff',
               boxShadow: 'none',
+              pointerEvents: 'auto',
             },
           },
         }}

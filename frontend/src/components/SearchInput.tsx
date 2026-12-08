@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from 'react';
 
+import { useDebouncedInput } from '@/utils/hooks/useDebouncedInput';
 import ClearIcon from '@mui/icons-material/Clear';
 import SearchOutlined from '@mui/icons-material/SearchOutlined';
 import { IconButton, InputAdornment, TextField } from '@mui/material';
@@ -12,6 +13,8 @@ type SearchInputProps = {
   placeholder?: string;
   /** По умолчанию фиксированные 360px. true растягивает поле на весь контейнер. */
   fullWidth?: boolean;
+  /** Задержка применения ввода в миллисекундах. */
+  debounceMs?: number;
 };
 
 const DEFAULT_WIDTH = 360;
@@ -21,23 +24,33 @@ export function SearchInput({
   onChange,
   placeholder = 'Поиск',
   fullWidth = false,
+  debounceMs = 400,
 }: SearchInputProps) {
-  const clear = () => onChange('');
+  const { inputValue, change, clear, flush } = useDebouncedInput({
+    value,
+    onChange,
+    delay: debounceMs,
+  });
 
-  // Escape очищает поле
-  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Escape' && value !== '') {
-      e.preventDefault();
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape' && inputValue !== '') {
+      event.preventDefault();
       clear();
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      flush();
     }
   };
 
   return (
     <TextField
       size='small'
-      value={value}
+      value={inputValue}
       placeholder={placeholder}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(event) => change(event.target.value)}
       onKeyDown={handleKeyDown}
       sx={{
         ...fieldSx,
@@ -56,7 +69,7 @@ export function SearchInput({
             </InputAdornment>
           ),
           endAdornment:
-            value !== '' ? (
+            inputValue !== '' ? (
               <InputAdornment position='end'>
                 <IconButton
                   size='small'

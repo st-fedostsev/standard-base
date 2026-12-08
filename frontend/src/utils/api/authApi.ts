@@ -1,6 +1,8 @@
 import type { AxiosInstance } from 'axios';
 
 import type {
+  AcceptInviteRequest,
+  AcceptInviteResponse,
   CheckCodeRequest,
   CheckCodeResponse,
   LoginRequest,
@@ -9,6 +11,7 @@ import type {
   RegisterResponse,
 } from '@/utils/types/auth';
 import type { CurrentUser } from '@/utils/types/user';
+import { getAvatarMimeType } from '@/utils/avatar';
 
 type CurrentUserResponse = CurrentUser & {
   avatar?: string | null;
@@ -21,7 +24,9 @@ function normalizeCurrentUser(data: CurrentUserResponse): CurrentUser {
 
   return {
     ...rest,
-    avatarUrl: avatar ? `data:image/jpeg;base64,${avatar}` : null,
+    avatarUrl: avatar
+      ? `data:${getAvatarMimeType(avatar)};base64,${avatar}`
+      : null,
   };
 }
 
@@ -62,6 +67,18 @@ export class AuthApi {
     return data;
   };
 
+  /** Активирует аккаунт по приглашению и возвращает access-токен. */
+  acceptInvite = async (
+    payload: AcceptInviteRequest
+  ): Promise<AcceptInviteResponse> => {
+    const { data } = await this.http.post<AcceptInviteResponse>(
+      '/users/accept_invite',
+      payload
+    );
+
+    return data;
+  };
+
   /** Получает пользователя по access-токену. */
   getCurrentUser = async (signal?: AbortSignal): Promise<CurrentUser> => {
     const { data } = await this.http.get<CurrentUserResponse>('/users/me', {
@@ -85,5 +102,10 @@ export class AuthApi {
     }
 
     return data.accessToken;
+  };
+
+  /** Завершает сессию на сервере и удаляет refresh-cookie. */
+  logout = async (): Promise<void> => {
+    await this.http.post('/users/logout', undefined, { timeout: 5000 });
   };
 }

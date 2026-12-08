@@ -1,6 +1,7 @@
 import aiohttp
 from .base_notifier import BaseNotifier
 from decouple import config
+from settings import ENVIRONMENT
 from typing import Any
 import aiosmtplib
 import ssl
@@ -11,7 +12,6 @@ SMTP_SERVER = config('smtp_server')
 SMTP_PORT = int(config('smtp_port'))
 SMTP_EMAIL = config('smtp_email')
 SMTP_PASSWORD = config('smtp_password')
-ENVIRONMENT = config('environment')
 DOMAIN = config('domain')
 INVITE_URI = config('invite_uri')
 

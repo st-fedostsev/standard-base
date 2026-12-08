@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import { api } from '@/utils/api';
+import { toIsoDateTime } from '@/utils/date';
 import { useAuth } from '@/utils/hooks/useAuth';
 import { useCurrentRole } from '@/utils/hooks/useCurrentRole';
 import {
@@ -29,18 +30,6 @@ function isCardStatus(value: string): value is CardStatus {
   return Object.prototype.hasOwnProperty.call(CARD_STATUS_LABELS, value);
 }
 
-/**
- * Backend ждёт datetime с таймзоной, а фильтр хранит дату как YYYY-MM-DD. Для
- * конечной даты берём конец дня, чтобы она входила в диапазон.
- */
-function toIsoDateTime(date: string, endOfDay = false): string | null {
-  if (!date) {
-    return null;
-  }
-
-  return `${date}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}Z`;
-}
-
 function createRequest(filters: CardFilters, offset: number): GetCardsRequest {
   const statuses = filters.status.filter(isCardStatus);
 
@@ -51,6 +40,7 @@ function createRequest(filters: CardFilters, offset: number): GetCardsRequest {
     author_ids: filters.authorIds.length > 0 ? filters.authorIds : null,
     statuses: statuses.length > 0 ? statuses : null,
     categories: filters.category.length > 0 ? filters.category : null,
+    visibilities: filters.visibility.length > 0 ? filters.visibility : null,
     limit: PAGE_SIZE,
     offset,
   };
@@ -97,6 +87,7 @@ export function useCardsPageData(filters: CardFilters) {
         status: filters.status,
         category: filters.category,
         authorIds: filters.authorIds,
+        visibility: filters.visibility,
       },
     ],
 

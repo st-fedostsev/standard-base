@@ -1,5 +1,11 @@
 import { useMemo, useState } from 'react';
 
+import {
+  NON_MODAL_BACKDROP_SX,
+  NON_MODAL_PAPER_PROPS,
+  NON_MODAL_ROOT_PROPS,
+  useDismissOnOutsidePointer,
+} from '@/components/nonModal';
 import { fromIsoDate, toIsoDate } from '@/utils/date';
 import KeyboardArrowDown from '@mui/icons-material/KeyboardArrowDown';
 import {
@@ -120,6 +126,18 @@ export function DateRangeCalendar({
     monthMenu?.resetKey === resetKey ? monthMenu.element : null;
   const yearAnchor = yearMenu?.resetKey === resetKey ? yearMenu.element : null;
 
+  useDismissOnOutsidePointer({
+    open: open && Boolean(monthAnchor),
+    onClose: () => setMonthMenu(null),
+    anchorEl: monthAnchor,
+  });
+
+  useDismissOnOutsidePointer({
+    open: open && Boolean(yearAnchor),
+    onClose: () => setYearMenu(null),
+    anchorEl: yearAnchor,
+  });
+
   const years = useMemo(
     () =>
       Array.from(
@@ -205,11 +223,17 @@ export function DateRangeCalendar({
           anchorEl={monthAnchor}
           open={open && Boolean(monthAnchor)}
           onClose={() => setMonthMenu(null)}
+          disableScrollLock
+          transitionDuration={0}
           anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
           transformOrigin={{ vertical: 'top', horizontal: 'left' }}
           slotProps={{
+            root: NON_MODAL_ROOT_PROPS,
+            backdrop: { sx: NON_MODAL_BACKDROP_SX },
             paper: {
+              ...NON_MODAL_PAPER_PROPS,
               sx: {
+                ...NON_MODAL_PAPER_PROPS.sx,
                 maxHeight: 320,
                 overflowY: 'auto',
               },
@@ -235,11 +259,17 @@ export function DateRangeCalendar({
           anchorEl={yearAnchor}
           open={open && Boolean(yearAnchor)}
           onClose={() => setYearMenu(null)}
+          disableScrollLock
+          transitionDuration={0}
           anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
           transformOrigin={{ vertical: 'top', horizontal: 'right' }}
           slotProps={{
+            root: NON_MODAL_ROOT_PROPS,
+            backdrop: { sx: NON_MODAL_BACKDROP_SX },
             paper: {
+              ...NON_MODAL_PAPER_PROPS,
               sx: {
+                ...NON_MODAL_PAPER_PROPS.sx,
                 maxHeight: 320,
                 overflowY: 'auto',
               },

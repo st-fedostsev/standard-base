@@ -9,6 +9,7 @@ export interface ErrorBody {
     context?: Record<string, unknown>;
   };
   detail?: unknown;
+  msg?: unknown;
   traceId?: string;
 }
 
@@ -23,7 +24,7 @@ function parseErrorBody(body: unknown, status: number): ParsedError {
   const fallback: ParsedError = { code: `HTTP_${status}` };
   if (typeof body !== 'object' || body === null) return fallback;
 
-  const { error, detail, traceId } = body as ErrorBody;
+  const { error, detail, msg, traceId } = body as ErrorBody;
 
   if (error && typeof error.code === 'string') {
     return {
@@ -35,6 +36,9 @@ function parseErrorBody(body: unknown, status: number): ParsedError {
   }
   if (typeof detail === 'string') {
     return { ...fallback, message: detail, traceId };
+  }
+  if (typeof msg === 'string' && msg) {
+    return { ...fallback, message: msg, traceId };
   }
   return { ...fallback, traceId };
 }
@@ -60,4 +64,22 @@ export class ApiError extends Error {
     this.context = parsed.context;
     this.traceId = traceIdFromHeader ?? parsed.traceId;
   }
+}
+
+export function getApiErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiError && error.serverMessage) {
+    return error.serverMessage;
+  }
+
+  return fallback;
+}
+
+/**
+ * 422/429 при проверке OTP означают, что код больше нельзя использовать: истёк
+ * срок, исчерпаны попытки или почта уже занята.
+ */
+export function isTerminalOtpError(error: unknown): boolean {
+  return (
+    error instanceof ApiError && (error.status === 422 || error.status === 429)
+  );
 }

@@ -22,7 +22,7 @@ export type AuthContextValue = {
   retryAuth: () => Promise<void>;
 
   /** Очистить локальную сессию и кэш. */
-  logout: () => Promise<void>;
+  logout: () => void;
 };
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

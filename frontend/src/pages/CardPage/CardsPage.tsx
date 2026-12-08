@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import { PageLayout } from '@/App/PageLayout';
 import { CardTile } from '@/components/CardTile';
@@ -35,8 +36,9 @@ import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import { Button, Typography } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { CARD_COLUMNS } from './utils/cardColumns';
+import { createCardColumns } from './utils/cardColumns';
 import { createCardFilterDefs } from './utils/cardFilterDefs';
+import { applyCardFilters, parseCardFilters } from './utils/cardFiltersUrl';
 import { filterCards } from './utils/filterCards';
 import { useCardsPageData } from './utils/useCardsPageData';
 
@@ -46,7 +48,13 @@ export function CardsPage() {
   const role = useCurrentRole();
   const canSelect = hasAccess(role, [ROLES.Author, ROLES.Admin]);
 
-  const [filters, setFilters] = useState<CardFilters>(DEFAULT_CARD_FILTERS);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filters = useMemo(() => {
+    const parsed = parseCardFilters(searchParams);
+
+    // «Доступ» — админский фильтр, из URL у остальных ролей его игнорируем.
+    return role === ROLES.Admin ? parsed : { ...parsed, visibility: [] };
+  }, [searchParams, role]);
   const [selection, setSelection] =
     useState<TableSelection>(createEmptySelection);
   const [addCardOpen, setAddCardOpen] = useState(false);
@@ -75,7 +83,9 @@ export function CardsPage() {
   type CardRowData = (typeof rows)[number];
 
   const changeFilters = (next: CardFilters) => {
-    setFilters(next);
+    setSearchParams((prev) => applyCardFilters(prev, next), {
+      replace: true,
+    });
     setSelection(createEmptySelection());
   };
 
@@ -107,9 +117,9 @@ export function CardsPage() {
     [categories, authors]
   );
 
-  const countLabel = hasFilters
-    ? `Найдено: ${rows.length}`
-    : `Материалов: ${totalCount}`;
+  const columns = useMemo(() => createCardColumns(role), [role]);
+
+  const countLabel = `${hasFilters ? 'Найдено' : 'Материалов'}: ${totalCount}`;
 
   const isPageEmpty =
     !isInitialLoading && !isInitialError && !hasNextPage && rows.length === 0;
@@ -226,7 +236,7 @@ export function CardsPage() {
                 </Typography>
               ) : null
             }
-            columns={CARD_COLUMNS}
+            columns={columns}
             rows={rows}
             getRowId={(card) => card.id}
             totalMatchingCount={rows.length}

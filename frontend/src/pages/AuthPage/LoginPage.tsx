@@ -3,21 +3,12 @@ import { Link as RouterLink, useNavigate } from 'react-router-dom';
 
 import { AppForm } from '@/components/AppForm';
 import { Input } from '@/components/Input';
+import { CodeConfirmDialog } from '@/components/Modals/CodeConfirmDialog';
 import { api } from '@/utils/api';
+import { getApiErrorMessage, isTerminalOtpError } from '@/utils/api/errors';
 import { useAuth } from '@/utils/hooks/useAuth';
-import {
-  Alert,
-  Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-  Link,
-  TextField,
-  Typography,
-} from '@mui/material';
+import { getEmailError } from '@/utils/validation/auth';
+import { Alert, Box, Button, Link, Typography } from '@mui/material';
 
 type LoginFormValues = {
   email: string;
@@ -28,12 +19,10 @@ type FormErrors = Partial<Record<keyof LoginFormValues, string>>;
 
 function validate(values: LoginFormValues): FormErrors {
   const errors: FormErrors = {};
-  const email = values.email.trim();
+  const emailError = getEmailError(values.email);
 
-  if (!email) {
-    errors.email = 'Укажите почту';
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    errors.email = 'Введите корректный адрес почты';
+  if (emailError) {
+    errors.email = emailError;
   }
 
   if (!values.password) {
@@ -56,8 +45,8 @@ export function LoginPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const [codeId, setCodeId] = useState<string | null>(null);
+  const [codeExpiresAt, setCodeExpiresAt] = useState<number | null>(null);
   const [codeDialogOpen, setCodeDialogOpen] = useState(false);
-  const [code, setCode] = useState('');
   const [codePending, setCodePending] = useState(false);
   const [codeError, setCodeError] = useState<string | null>(null);
 
@@ -94,7 +83,7 @@ export function LoginPage() {
       }
 
       setCodeId(response.codeId);
-      setCode('');
+      setCodeExpiresAt(Date.now() + response.expiresIn * 1000);
       setCodeError(null);
 
       // Пароль больше не нужен для ввода OTP.
@@ -111,9 +100,7 @@ export function LoginPage() {
     }
   };
 
-  const handleCheckCode = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
+  const handleCheckCode = async (code: string) => {
     if (codePending) return;
 
     if (!codeId) {
@@ -142,13 +129,31 @@ export function LoginPage() {
       // AuthProvider сохранит токен и запросит /users/me.
       startSession(response.accessToken);
 
-      setCode('');
       setCodeId(null);
+      setCodeExpiresAt(null);
       setCodeDialogOpen(false);
 
       navigate('/base', { replace: true });
-    } catch {
-      setCodeError('Не удалось подтвердить код. Попробуйте снова.');
+    } catch (error) {
+      if (isTerminalOtpError(error)) {
+        setCodeId(null);
+        setCodeExpiresAt(null);
+        setCodeDialogOpen(false);
+        setLoginError(
+          getApiErrorMessage(
+            error,
+            'Код больше не действует. Запросите новый код.'
+          )
+        );
+        return;
+      }
+
+      setCodeError(
+        getApiErrorMessage(
+          error,
+          'Не удалось подтвердить код. Попробуйте снова.'
+        )
+      );
     } finally {
       setCodePending(false);
     }
@@ -158,6 +163,15 @@ export function LoginPage() {
     if (!codePending) {
       setCodeDialogOpen(false);
     }
+  };
+
+  const backToLoginForm = () => {
+    if (codePending) return;
+
+    setCodeDialogOpen(false);
+    setCodeId(null);
+    setCodeExpiresAt(null);
+    setCodeError(null);
   };
 
   const formDisabled = loginPending || codeId !== null;
@@ -228,7 +242,7 @@ export function LoginPage() {
             </Button>
           </AppForm>
 
-          {codeId && (
+          {codeId && !codeDialogOpen && (
             <Button
               fullWidth
               type='button'
@@ -248,60 +262,19 @@ export function LoginPage() {
         </Box>
       </Box>
 
-      <Dialog
-        open={codeDialogOpen}
-        onClose={closeCodeDialog}
-        fullWidth
-        maxWidth='xs'
-        aria-labelledby='login-code-title'
-      >
-        <Box component='form' onSubmit={handleCheckCode}>
-          <DialogTitle id='login-code-title'>Подтверждение входа</DialogTitle>
-
-          <DialogContent>
-            <DialogContentText sx={{ mb: 2 }}>
-              Введите шестизначный код, отправленный на почту.
-            </DialogContentText>
-
-            <TextField
-              autoFocus
-              fullWidth
-              size='small'
-              label='Код подтверждения'
-              value={code}
-              disabled={codePending}
-              error={Boolean(codeError)}
-              helperText={codeError}
-              onChange={(event) => {
-                // Код хранится строкой, чтобы сохранить начальные нули.
-                setCode(event.target.value.replace(/\D/g, '').slice(0, 6));
-                setCodeError(null);
-              }}
-              slotProps={{
-                htmlInput: {
-                  inputMode: 'numeric',
-                  autoComplete: 'one-time-code',
-                  maxLength: 6,
-                },
-              }}
-            />
-          </DialogContent>
-
-          <DialogActions>
-            <Button onClick={closeCodeDialog} disabled={codePending}>
-              Отмена
-            </Button>
-
-            <Button
-              type='submit'
-              variant='contained'
-              disabled={code.length !== 6 || codePending}
-            >
-              {codePending ? 'Проверка...' : 'Подтвердить'}
-            </Button>
-          </DialogActions>
-        </Box>
-      </Dialog>
+      {codeDialogOpen && (
+        <CodeConfirmDialog
+          title='Подтверждение входа'
+          description='Введите шестизначный код, отправленный на почту.'
+          pending={codePending}
+          error={codeError}
+          expiresAt={codeExpiresAt ?? undefined}
+          onClose={closeCodeDialog}
+          onBack={backToLoginForm}
+          onCodeChange={() => setCodeError(null)}
+          onSubmit={(code) => void handleCheckCode(code)}
+        />
+      )}
     </>
   );
 }
