@@ -21,7 +21,6 @@ import { ALL_FILE_TYPES } from '@/utils/types/fileTypes';
 import {
   Box,
   Button,
-  Collapse,
   FormControl,
   FormHelperText,
   InputLabel,
@@ -165,11 +164,6 @@ function validate(values: FormValues): FormErrors {
   const metricErrors = values.metrics.map((metric) => {
     const pairErrors: MetricErrors = {};
 
-    // Полностью пустой показатель необязателен.
-    if (!hasMetricContent(metric)) {
-      return pairErrors;
-    }
-
     if (!metric.title.trim()) {
       pairErrors.title = 'Укажите название показателя';
     }
@@ -236,30 +230,32 @@ function getValidationMessage(errors: FormErrors): string {
 }
 
 function toCreateCardRequest(values: FormValues): CreateCardRequest {
-  const results: CreateCardResult[] = values.metrics
-    .filter(hasMetricContent)
-    .map((metric) => {
-      const before = parseMetricNumber(metric.before);
-      const after = parseMetricNumber(metric.after);
+  const toResult = (metric: MetricPair): CreateCardResult => {
+    const before = parseMetricNumber(metric.before);
+    const after = parseMetricNumber(metric.after);
 
-      // До этой функции форма проходит validate.
-      if (!metric.title.trim() || before === null || after === null) {
-        throw new Error('Некорректно заполнен показатель');
-      }
+    // До этой функции форма проходит validate.
+    if (!metric.title.trim() || before === null || after === null) {
+      throw new Error('Некорректно заполнен показатель');
+    }
 
-      return {
-        title: metric.title.trim(),
-        before,
-        after,
-        is_positive: metric.enabled,
-      };
-    });
+    return {
+      title: metric.title.trim(),
+      before,
+      after,
+      is_positive: metric.enabled,
+    };
+  };
 
   return {
     title: values.title.trim(),
     industry: values.industry.trim(),
     pilot_stream: values.personalFlow.trim(),
-    results,
+    results: [
+      toResult(values.metrics[0]),
+      toResult(values.metrics[1]),
+      toResult(values.metrics[2]),
+    ],
     activities: values.events.map((event) => event.trim()).filter(Boolean),
     category_id: values.categoryId,
     visibility: values.visibility,
@@ -627,7 +623,7 @@ export function AddCardModal({
 
         <FormSection
           title='Показатели'
-          description='Необязательно. Заполните, если есть динамика «Было → Стало».'
+          description='Заполните все три показателя: название, «Было» и «Стало».'
         >
           <Stack spacing={1.5}>
             {values.metrics.map((metric, index) => (
@@ -684,64 +680,62 @@ export function AddCardModal({
                     disabled={isSubmitting}
                   />
 
-                  <Collapse in={metric.title.trim() !== ''} timeout='auto'>
-                    <Box
-                      sx={{
-                        display: 'grid',
-                        gridTemplateColumns: {
-                          xs: '1fr',
-                          sm: '1fr 1fr',
-                          md: 'minmax(0, 1fr) minmax(0, 1fr) auto',
-                        },
-                        alignItems: 'start',
-                        gap: 1.5,
-                      }}
-                    >
-                      <Input
-                        label='Было'
-                        name={`metric-${index}-before`}
-                        value={metric.before}
-                        onChange={(before) =>
-                          updateMetricValue(index, 'before', before)
-                        }
-                        errorText={errors.metrics?.[index]?.before}
-                        placeholder='0'
-                        disabled={isSubmitting}
-                      />
+                  <Box
+                    sx={{
+                      display: 'grid',
+                      gridTemplateColumns: {
+                        xs: '1fr',
+                        sm: '1fr 1fr',
+                        md: 'minmax(0, 1fr) minmax(0, 1fr) auto',
+                      },
+                      alignItems: 'start',
+                      gap: 1.5,
+                    }}
+                  >
+                    <Input
+                      label='Было'
+                      name={`metric-${index}-before`}
+                      value={metric.before}
+                      onChange={(before) =>
+                        updateMetricValue(index, 'before', before)
+                      }
+                      errorText={errors.metrics?.[index]?.before}
+                      placeholder='0'
+                      disabled={isSubmitting}
+                    />
 
-                      <Input
-                        label='Стало'
-                        name={`metric-${index}-after`}
-                        value={metric.after}
-                        onChange={(after) =>
-                          updateMetricValue(index, 'after', after)
-                        }
-                        errorText={errors.metrics?.[index]?.after}
-                        placeholder='0'
-                        disabled={isSubmitting}
-                      />
+                    <Input
+                      label='Стало'
+                      name={`metric-${index}-after`}
+                      value={metric.after}
+                      onChange={(after) =>
+                        updateMetricValue(index, 'after', after)
+                      }
+                      errorText={errors.metrics?.[index]?.after}
+                      placeholder='0'
+                      disabled={isSubmitting}
+                    />
 
-                      {parseMetricNumber(metric.before) !== null &&
-                        parseMetricNumber(metric.after) !== null && (
-                          <Box
-                            sx={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              minHeight: 40,
-                            }}
-                          >
-                            <SwitchField
-                              label='Положительный результат'
-                              checked={metric.enabled}
-                              onChange={(enabled) =>
-                                updateMetricSwitch(index, enabled)
-                              }
-                              disabled={isSubmitting}
-                            />
-                          </Box>
-                        )}
-                    </Box>
-                  </Collapse>
+                    {parseMetricNumber(metric.before) !== null &&
+                      parseMetricNumber(metric.after) !== null && (
+                        <Box
+                          sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            minHeight: 40,
+                          }}
+                        >
+                          <SwitchField
+                            label='Положительный результат'
+                            checked={metric.enabled}
+                            onChange={(enabled) =>
+                              updateMetricSwitch(index, enabled)
+                            }
+                            disabled={isSubmitting}
+                          />
+                        </Box>
+                      )}
+                  </Box>
                 </Stack>
               </Box>
             ))}
