@@ -126,6 +126,50 @@ export type CardListResponse = {
   result: CardResponse[];
 };
 
+/** Слайд, распознанный при предпросмотре импорта. */
+export type CardImportPreviewItem = {
+  fileName: string;
+  slideIndex: number;
+  title: string;
+  industry: string;
+  pilotStream: string;
+  results: CardResult[];
+  activities: string[];
+  photo: string | null;
+};
+
+/** Ошибка разбора одного файла при импорте. */
+export type CardImportFileError = {
+  fileName: string;
+  msg: string;
+};
+
+/** Ответ POST /cards/import_preview. */
+export type CardImportPreviewResponse = {
+  items: CardImportPreviewItem[];
+  errors: CardImportFileError[];
+};
+
+/** Ответ POST /cards/import_multiple. */
+export type CardImportMultipleResponse = {
+  ids: string[];
+  count: number;
+  errors: CardImportFileError[];
+};
+
+/** Выбор карточек для предпросмотра и экспорта. */
+export type CardExportSelection = {
+  ids?: string[];
+  excludedIds?: string[];
+  createdFrom?: string | null;
+  createdTo?: string | null;
+  title?: string | null;
+  authorIds?: string[] | null;
+  statuses?: CardStatus[] | null;
+  categories?: string[] | null;
+  visibilities?: CardVisibility[] | null;
+};
+
 /** JSON в multipart-поле `data` при создании карточки. */
 export type CreateCardRequest = {
   title: string;

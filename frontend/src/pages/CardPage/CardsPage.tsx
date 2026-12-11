@@ -15,12 +15,17 @@ import { MassActionsPanel } from '@/components/MassActionsPanel';
 import { AddCardModal } from '@/components/Modals/AddCardModal';
 import { CardPreviewModal } from '@/components/Modals/CardPreviewModal';
 import { ImportCardModal } from '@/components/Modals/ImportCardModal';
+import {
+  SlidesPreviewModal,
+  type SlidePreviewData,
+} from '@/components/Modals/SlidesPreviewModal';
 import { PermissionGuard } from '@/components/PermissionGuard';
 import { useToast } from '@/components/Toast/useToast';
 import { api } from '@/utils/api';
 import { useCurrentRole } from '@/utils/hooks/useCurrentRole';
 import {
   DEFAULT_CARD_FILTERS,
+  type CardExportSelection,
   type CardFilters,
   type CardRow,
   type CreateCardRequest,
@@ -39,6 +44,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createCardColumns } from './utils/cardColumns';
 import { createCardFilterDefs } from './utils/cardFilterDefs';
 import { applyCardFilters, parseCardFilters } from './utils/cardFiltersUrl';
+import { createCardFilters } from './utils/cardRequest';
 import { filterCards } from './utils/filterCards';
 import { useCardsPageData } from './utils/useCardsPageData';
 
@@ -60,6 +66,11 @@ export function CardsPage() {
   const [addCardOpen, setAddCardOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [previewCard, setPreviewCard] = useState<CardRow | null>(null);
+  const [exportPreview, setExportPreview] = useState<{
+    selection: CardExportSelection;
+    cards: CardRow[];
+  } | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
 
   const {
     cards,
@@ -98,17 +109,86 @@ export function CardsPage() {
     setSelection(createEmptySelection());
   };
 
-  const exportCard = async (card: CardRow): Promise<void> => {
+  const openExportPreview = async (
+    exportSelection: CardExportSelection
+  ): Promise<void> => {
     try {
-      await api.Cards.downloadExport(card);
-      showToast({ message: 'Экспорт карточки начат', use: 'success' });
+      const { result } = await api.Cards.previewExport(exportSelection);
+
+      if (result.length === 0) {
+        showToast({
+          message: 'Нет карточек для экспорта',
+          use: 'warning',
+        });
+        return;
+      }
+
+      setExportPreview({ selection: exportSelection, cards: result });
     } catch {
       showToast({
-        message: 'Не удалось экспортировать карточку',
+        message: 'Не удалось подготовить экспорт карточек',
         use: 'error',
       });
     }
   };
+
+  const buildExportSelection = (): CardExportSelection => {
+    if (selection.mode === 'ids') {
+      return { ids: [...selection.ids] };
+    }
+
+    const filterRequest = createCardFilters(filters);
+
+    return {
+      excludedIds: [...selection.excludedIds],
+      createdFrom: filterRequest.created_from,
+      createdTo: filterRequest.created_to,
+      title: filterRequest.title,
+      authorIds: filterRequest.author_ids,
+      statuses: filterRequest.statuses,
+      categories: filterRequest.categories,
+      visibilities: filterRequest.visibilities,
+    };
+  };
+
+  const exportCard = async (card: CardRow): Promise<void> => {
+    // Одиночный экспорт открывает то же окно предпросмотра, что и массовый.
+    setPreviewCard(null);
+    await openExportPreview({ ids: [card.id] });
+  };
+
+  const confirmExport = async (): Promise<void> => {
+    if (exportPreview === null || isExporting) {
+      return;
+    }
+
+    setIsExporting(true);
+
+    try {
+      await api.Cards.downloadExportMultiple(exportPreview.selection);
+      showToast({ message: 'Экспорт карточек начат', use: 'success' });
+      setExportPreview(null);
+    } catch {
+      showToast({
+        message: 'Не удалось экспортировать карточки',
+        use: 'error',
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const exportSlides: SlidePreviewData[] = (exportPreview?.cards ?? []).map(
+    (card) => ({
+      key: card.id,
+      title: card.title,
+      industry: card.industry,
+      pilotStream: card.pilotStream,
+      results: card.results,
+      activities: card.activities,
+      photo: card.photo,
+    })
+  );
 
   const hasFilters = isFiltered(filters, DEFAULT_CARD_FILTERS);
 
@@ -258,10 +338,9 @@ export function CardsPage() {
                           id: 'export-selected',
                           label: 'Экспортировать выбранное',
                           icon: FileDownloadOutlined,
-                          disabled: true,
                           roles: [ROLES.Author, ROLES.Admin],
-                          // Массовый экспорт появится вместе с отдельным эндпоинтом.
-                          onClick: () => undefined,
+                          onClick: () =>
+                            void openExportPreview(buildExportSelection()),
                         },
                       ]}
                     />
@@ -311,6 +390,20 @@ export function CardsPage() {
         card={previewCard}
         onClose={() => setPreviewCard(null)}
         onExport={exportCard}
+      />
+
+      <SlidesPreviewModal
+        open={exportPreview !== null}
+        slides={exportSlides}
+        title='Предпросмотр экспорта'
+        confirmLabel='Экспортировать'
+        isSubmitting={isExporting}
+        onClose={() => {
+          if (!isExporting) {
+            setExportPreview(null);
+          }
+        }}
+        onConfirm={() => void confirmExport()}
       />
     </>
   );

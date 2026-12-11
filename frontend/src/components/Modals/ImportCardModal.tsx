@@ -2,11 +2,20 @@ import { useState, type FormEvent } from 'react';
 
 import { FileUpload } from '@/components/Modals/FileUpload';
 import { ModalLayout } from '@/components/Modals/ModalLayout';
+import {
+  SlidesPreviewModal,
+  type SlidePreviewData,
+} from '@/components/Modals/SlidesPreviewModal';
 import { Toggle, type ToggleOption } from '@/components/Modals/Toggle';
 import { NonModalTextFieldSelect } from '@/components/NonModalSelect';
 import { useToast } from '@/components/Toast/useToast';
 import { api } from '@/utils/api';
-import type { CardCategory, CardVisibility } from '@/utils/types/cards';
+import type {
+  CardCategory,
+  CardImportFileError,
+  CardImportPreviewResponse,
+  CardVisibility,
+} from '@/utils/types/cards';
 import { Alert, Box, Button, MenuItem, Typography } from '@mui/material';
 
 type ImportCardModalProps = {
@@ -22,7 +31,15 @@ const VISIBILITY_OPTIONS: ToggleOption<CardVisibility>[] = [
   { value: 'private', label: 'ПРИВАТНАЯ' },
 ];
 
-/** Импорт карточки из PPTX: файл, категория и видимость. */
+function formatFileErrors(errors: CardImportFileError[]): string | null {
+  if (errors.length === 0) {
+    return null;
+  }
+
+  return errors.map((error) => `${error.fileName}: ${error.msg}`).join('\n');
+}
+
+/** Импорт карточек из PPTX: файлы, категория, видимость и предпросмотр слайдов. */
 export function ImportCardModal({
   open,
   categories,
@@ -35,17 +52,22 @@ export function ImportCardModal({
   const [visibility, setVisibility] = useState<CardVisibility>('public');
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [preview, setPreview] = useState<CardImportPreviewResponse | null>(
+    null
+  );
+  const [isPreviewing, setIsPreviewing] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
 
   const reset = () => {
     setCategoryId('');
     setVisibility('public');
     setFiles([]);
     setError(null);
+    setPreview(null);
   };
 
   const handleClose = () => {
-    if (isSubmitting) {
+    if (isPreviewing || isImporting) {
       return;
     }
 
@@ -53,13 +75,19 @@ export function ImportCardModal({
     onClose();
   };
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handlePreviewClose = () => {
+    if (isImporting) {
+      return;
+    }
+
+    setPreview(null);
+  };
+
+  const handlePreview = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    const file = files[0];
-
-    if (!file) {
-      setError('Выберите презентацию PPTX');
+    if (files.length === 0) {
+      setError('Выберите хотя бы одну презентацию PPTX');
       return;
     }
 
@@ -69,20 +97,99 @@ export function ImportCardModal({
     }
 
     setError(null);
-    setIsSubmitting(true);
+    setIsPreviewing(true);
 
     try {
-      await api.Cards.importCard({ category_id: categoryId, visibility, file });
-      showToast({ message: 'Карточка импортирована', use: 'success' });
+      const result = await api.Cards.previewImport(files);
+
+      if (result.items.length === 0) {
+        setError(
+          formatFileErrors(result.errors) ??
+            'Не удалось распознать ни одного слайда с карточкой'
+        );
+        return;
+      }
+
+      setPreview(result);
+    } catch {
+      setError('Не удалось разобрать презентации. Проверьте файлы.');
+    } finally {
+      setIsPreviewing(false);
+    }
+  };
+
+  const handleImport = async () => {
+    if (preview === null || isImporting) {
+      return;
+    }
+
+    setIsImporting(true);
+
+    try {
+      const result = await api.Cards.importCards({
+        category_id: categoryId,
+        visibility,
+        files,
+      });
+
+      if (result.count === 0) {
+        setError(
+          formatFileErrors(result.errors) ??
+            'Не удалось импортировать ни одной карточки'
+        );
+        setPreview(null);
+        return;
+      }
+
+      if (result.errors.length > 0) {
+        showToast({
+          message: `Импортировано карточек: ${result.count}. Не удалось обработать файлов: ${result.errors.length}`,
+          use: 'warning',
+        });
+      } else {
+        showToast({
+          message: `Импортировано карточек: ${result.count}`,
+          use: 'success',
+        });
+      }
+
       reset();
       onImported();
       onClose();
     } catch {
-      setError('Не удалось импортировать презентацию. Проверьте файл.');
+      setError('Не удалось импортировать карточки. Проверьте файлы.');
+      setPreview(null);
     } finally {
-      setIsSubmitting(false);
+      setIsImporting(false);
     }
   };
+
+  const slides: SlidePreviewData[] =
+    preview?.items.map((item, index) => ({
+      key: `${item.fileName}-${item.slideIndex}-${index}`,
+      title: item.title,
+      industry: item.industry,
+      pilotStream: item.pilotStream,
+      results: item.results,
+      activities: item.activities,
+      photo: item.photo,
+      sourceLabel: `${item.fileName} · слайд ${item.slideIndex}`,
+    })) ?? [];
+
+  if (preview !== null) {
+    return (
+      <SlidesPreviewModal
+        open={open}
+        slides={slides}
+        title='Предпросмотр импорта'
+        confirmLabel={`Импортировать ${slides.length}`}
+        isSubmitting={isImporting}
+        error={formatFileErrors(preview.errors)}
+        onClose={handlePreviewClose}
+        onConfirm={() => void handleImport()}
+      />
+    );
+  }
 
   return (
     <ModalLayout
@@ -96,28 +203,28 @@ export function ImportCardModal({
           variant='h6'
           sx={{ display: 'block', fontWeight: 700 }}
         >
-          Импорт карточки
+          Импорт карточек
         </Typography>
       }
       actions={
         <>
-          <Button onClick={handleClose} disabled={isSubmitting}>
+          <Button onClick={handleClose} disabled={isPreviewing}>
             Отмена
           </Button>
           <Button
             type='submit'
             form='import-card-form'
             variant='contained'
-            disabled={isSubmitting}
+            disabled={isPreviewing}
           >
-            {isSubmitting ? 'Импорт…' : 'Импортировать'}
+            {isPreviewing ? 'Разбор файлов…' : 'Предпросмотр'}
           </Button>
         </>
       }
     >
       <form
         id='import-card-form'
-        onSubmit={(event) => void handleSubmit(event)}
+        onSubmit={(event) => void handlePreview(event)}
       >
         <NonModalTextFieldSelect
           fullWidth
@@ -146,7 +253,7 @@ export function ImportCardModal({
             options={VISIBILITY_OPTIONS}
             onChange={setVisibility}
             ariaLabel='Видимость карточки'
-            disabled={isSubmitting}
+            disabled={isPreviewing}
           />
         </Box>
 
@@ -156,21 +263,21 @@ export function ImportCardModal({
             color='text.secondary'
             sx={{ display: 'block' }}
           >
-            Презентация *
+            Презентации *
           </Typography>
           <FileUpload
             value={files}
             onChange={setFiles}
-            label='Загрузите презентацию'
-            hint='PPTX (макс. 3 МБ)'
+            label='Загрузите презентации'
+            hint='PPTX (до 10 файлов, макс. 3 МБ каждый)'
             accept='.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation'
-            maxFiles={1}
-            disabled={isSubmitting}
+            maxFiles={10}
+            disabled={isPreviewing}
           />
         </Box>
 
         {error && (
-          <Alert sx={{ mt: 2 }} severity='error'>
+          <Alert sx={{ mt: 2, whiteSpace: 'pre-line' }} severity='error'>
             {error}
           </Alert>
         )}

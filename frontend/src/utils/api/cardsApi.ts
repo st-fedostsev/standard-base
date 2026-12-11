@@ -1,5 +1,8 @@
 import type {
   CardCategory,
+  CardExportSelection,
+  CardImportMultipleResponse,
+  CardImportPreviewResponse,
   CardListResponse,
   CardResponse,
   CardVisibility,
@@ -16,6 +19,30 @@ type ImportCardPayload = {
   visibility: CardVisibility;
   file: File;
 };
+
+type ImportCardsPayload = {
+  category_id: string;
+  visibility: CardVisibility;
+  files: File[];
+};
+
+function toExportPayload(selection: CardExportSelection) {
+  return {
+    ids: selection.ids,
+    excluded_ids: selection.excludedIds,
+    created_from: selection.createdFrom,
+    created_to: selection.createdTo,
+    title: selection.title,
+    author_ids: selection.authorIds,
+    statuses: selection.statuses,
+    categories: selection.categories,
+    visibilities: selection.visibilities,
+  };
+}
+
+function appendFiles(formData: FormData, files: File[]): void {
+  files.forEach((file) => formData.append('files', file, file.name));
+}
 
 export class CardsApi {
   private readonly http: AxiosInstance;
@@ -78,6 +105,67 @@ export class CardsApi {
     );
 
     downloadBlob(data, makeSafeFilename(card.title, 'pptx'));
+  };
+
+  /** Загружает данные карточек для окна предпросмотра экспорта. */
+  previewExport = async (
+    selection: CardExportSelection
+  ): Promise<CardListResponse> => {
+    const { data } = await this.http.post<CardListResponse>(
+      '/cards/export_preview',
+      toExportPayload(selection)
+    );
+
+    return data;
+  };
+
+  /** Экспортирует выбранные карточки одним PPTX и сразу скачивает файл. */
+  downloadExportMultiple = async (
+    selection: CardExportSelection
+  ): Promise<void> => {
+    const { data } = await this.http.post<Blob>(
+      '/cards/export_multiple',
+      toExportPayload(selection),
+      { responseType: 'blob' }
+    );
+
+    downloadBlob(data, 'standarty-i-praktiki.pptx');
+  };
+
+  /** Разбирает презентации без сохранения карточек. */
+  previewImport = async (files: File[]): Promise<CardImportPreviewResponse> => {
+    const formData = new FormData();
+
+    appendFiles(formData, files);
+
+    const { data } = await this.http.post<CardImportPreviewResponse>(
+      '/cards/import_preview',
+      formData
+    );
+
+    return data;
+  };
+
+  /** Импортирует все слайды-карточки из нескольких презентаций. */
+  importCards = async (
+    payload: ImportCardsPayload
+  ): Promise<CardImportMultipleResponse> => {
+    const formData = new FormData();
+
+    appendFiles(formData, payload.files);
+
+    const { data } = await this.http.post<CardImportMultipleResponse>(
+      '/cards/import_multiple',
+      formData,
+      {
+        params: {
+          category_id: payload.category_id,
+          visibility: payload.visibility,
+        },
+      }
+    );
+
+    return data;
   };
 
   /** Импортирует карточку из презентации PPTX. */

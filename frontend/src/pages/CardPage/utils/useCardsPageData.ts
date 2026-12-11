@@ -1,50 +1,26 @@
 import { useMemo } from 'react';
 
 import { api } from '@/utils/api';
-import { toIsoDateTime } from '@/utils/date';
 import { useAuth } from '@/utils/hooks/useAuth';
 import { useCurrentRole } from '@/utils/hooks/useCurrentRole';
-import {
-  CARD_STATUS_LABELS,
-  type CardAuthor,
-  type CardCategory,
-  type CardFilters,
-  type CardRow,
-  type CardStatus,
-  type GetCardsRequest,
+import type {
+  CardAuthor,
+  CardCategory,
+  CardFilters,
+  CardRow,
 } from '@/utils/types/cards';
 import { ROLES } from '@/utils/types/roles';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import { getCardAuthorName } from './cardUtils';
+import { createCardsRequest } from './cardRequest';
 
-const PAGE_SIZE = 30;
 const NO_CATEGORIES: CardCategory[] = [];
 
 type CardsPage = {
   rows: CardRow[];
   total: number;
 };
-
-function isCardStatus(value: string): value is CardStatus {
-  return Object.prototype.hasOwnProperty.call(CARD_STATUS_LABELS, value);
-}
-
-function createRequest(filters: CardFilters, offset: number): GetCardsRequest {
-  const statuses = filters.status.filter(isCardStatus);
-
-  return {
-    created_from: toIsoDateTime(filters.created.from),
-    created_to: toIsoDateTime(filters.created.to, true),
-    title: filters.search.trim() || null,
-    author_ids: filters.authorIds.length > 0 ? filters.authorIds : null,
-    statuses: statuses.length > 0 ? statuses : null,
-    categories: filters.category.length > 0 ? filters.category : null,
-    visibilities: filters.visibility.length > 0 ? filters.visibility : null,
-    limit: PAGE_SIZE,
-    offset,
-  };
-}
 
 export function useCardsPageData(filters: CardFilters) {
   const { isPending: isAuthPending } = useAuth();
@@ -96,7 +72,7 @@ export function useCardsPageData(filters: CardFilters) {
     enabled: !isAuthPending,
 
     queryFn: async ({ pageParam, signal }): Promise<CardsPage> => {
-      const request = createRequest(filters, pageParam);
+      const request = createCardsRequest(filters, pageParam);
       const { count, result } = await api.Cards.getList(request, signal);
 
       return { rows: result, total: count };
