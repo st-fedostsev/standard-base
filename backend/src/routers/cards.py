@@ -481,9 +481,9 @@ async def import_preview(
 )
 async def import_multiple(
     response: Response,
-    category_id: uuid.UUID,
-    visibility: CardVisibility,
     files: list[UploadFile] = File(...),
+    category_id: Optional[uuid.UUID] = None,
+    visibility: Optional[CardVisibility] = None,
     selection: Optional[str] = Form(default=None),
     session: Session = Depends(get_session),
     credentials: JwtAuthorizationCredentials = Security(access_security)
@@ -501,7 +501,7 @@ async def import_multiple(
         try:
             raw_selection = json.loads(selection)
             selected = {
-                (item.file_index, item.slide_index)
+                (item.file_index, item.slide_index): item
                 for item in (
                     CardImportSelectionItem.model_validate(raw_item)
                     for raw_item in raw_selection
@@ -510,6 +510,10 @@ async def import_multiple(
         except (ValueError, TypeError):
             response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
             return Message(msg='Некорректный выбор слайдов')
+
+    if selected is None and (category_id is None or visibility is None):
+        response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+        return Message(msg='Не указаны категория и видимость карточек')
 
     cards = []
     errors = []
@@ -520,21 +524,37 @@ async def import_multiple(
             parsed = await Card.parse_pptx_slides(
                 user.id,
                 file_data,
-                category_id,
-                visibility,
+                category_id or uuid.uuid4(),
+                visibility or CardVisibility.private,
             )
         except Exception:
             errors.append(_import_error(file_name, 'Не удалось прочитать презентацию'))
             continue
 
+        parsed_count = len(parsed)
+
         if selected is not None:
-            parsed = [
-                (slide_index, card)
-                for slide_index, card in parsed
-                if (file_index, slide_index) in selected
-            ]
+            selected_cards = []
+            for slide_index, card in parsed:
+                item = selected.get((file_index, slide_index))
+                if item is None:
+                    continue
+
+                card.category_id = item.category_id or category_id
+                card.visibility = item.visibility or visibility
+                if card.category_id is None or card.visibility is None:
+                    errors.append(_import_error(
+                        file_name,
+                        'Для выбранного слайда не указана категория или видимость',
+                    ))
+                    continue
+
+                selected_cards.append((slide_index, card))
+            parsed = selected_cards
 
         if len(parsed) == 0:
+            if selected is not None and parsed_count > 0:
+                continue
             errors.append(_import_error(file_name, 'Слайды с карточками не найдены'))
             continue
 

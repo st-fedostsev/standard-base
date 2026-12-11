@@ -86,6 +86,8 @@ class CardImportPreviewItem(BaseModel):
 class CardImportSelectionItem(BaseModel):
     file_index: int
     slide_index: int
+    category_id: Optional[uuid.UUID] = None
+    visibility: Optional[CardVisibility] = None
 
 class CardImportFileError(BaseModel):
     file_name: str
