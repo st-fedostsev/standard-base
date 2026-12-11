@@ -74,6 +74,7 @@ class CardImportResult(BaseModel):
 
 class CardImportPreviewItem(BaseModel):
     file_name: str
+    file_index: int
     slide_index: int
     title: str
     industry: str
@@ -81,6 +82,10 @@ class CardImportPreviewItem(BaseModel):
     results: list[ResultInfo]
     activities: list[str]
     photo: Optional[str]
+
+class CardImportSelectionItem(BaseModel):
+    file_index: int
+    slide_index: int
 
 class CardImportFileError(BaseModel):
     file_name: str

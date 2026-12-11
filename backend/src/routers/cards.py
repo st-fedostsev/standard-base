@@ -14,6 +14,7 @@ from pydantic import WithJsonSchema
 import uuid
 import asyncio
 import base64
+import json
 from urllib.parse import quote
 
 
@@ -422,7 +423,7 @@ async def import_preview(
 
     items = []
     errors = []
-    for upload in files:
+    for file_index, upload in enumerate(files):
         file_name = upload.filename or 'presentation.pptx'
         try:
             file_data = await upload.read()
@@ -443,6 +444,7 @@ async def import_preview(
         for slide_index, card in parsed:
             items.append(CardImportPreviewItem(
                 file_name=file_name,
+                file_index=file_index,
                 slide_index=slide_index,
                 title=card.title,
                 industry=card.industry,
@@ -482,6 +484,7 @@ async def import_multiple(
     category_id: uuid.UUID,
     visibility: CardVisibility,
     files: list[UploadFile] = File(...),
+    selection: Optional[str] = Form(default=None),
     session: Session = Depends(get_session),
     credentials: JwtAuthorizationCredentials = Security(access_security)
 ):
@@ -493,13 +496,28 @@ async def import_multiple(
         response.status_code = status.HTTP_403_FORBIDDEN
         return Message(msg='Недостаточно прав')
 
+    selected = None
+    if selection:
+        try:
+            raw_selection = json.loads(selection)
+            selected = {
+                (item.file_index, item.slide_index)
+                for item in (
+                    CardImportSelectionItem.model_validate(raw_item)
+                    for raw_item in raw_selection
+                )
+            }
+        except (ValueError, TypeError):
+            response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+            return Message(msg='Некорректный выбор слайдов')
+
     cards = []
     errors = []
-    for upload in files:
+    for file_index, upload in enumerate(files):
         file_name = upload.filename or 'presentation.pptx'
         try:
             file_data = await upload.read()
-            parsed = await Card.from_pptx_slides(
+            parsed = await Card.parse_pptx_slides(
                 user.id,
                 file_data,
                 category_id,
@@ -509,11 +527,18 @@ async def import_multiple(
             errors.append(_import_error(file_name, 'Не удалось прочитать презентацию'))
             continue
 
+        if selected is not None:
+            parsed = [
+                (slide_index, card)
+                for slide_index, card in parsed
+                if (file_index, slide_index) in selected
+            ]
+
         if len(parsed) == 0:
             errors.append(_import_error(file_name, 'Слайды с карточками не найдены'))
             continue
 
-        cards.extend(parsed)
+        cards.extend(card for _, card in parsed)
 
     if len(cards) > 0:
         session.add_all(cards)
