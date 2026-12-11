@@ -69,73 +69,82 @@ class Card(SQLModel, table=True):
         return self._format_result_percent(result)
 
     @staticmethod
-    async def from_pptx(user_id: uuid.UUID, file_data: bytes, category_id: uuid.UUID, visibility: CardVisibility):
-        buf = io.BytesIO()
-        buf.write(file_data)
-        presentation = Presentation(buf)
+    def _parse_number(value) -> float:
+        try:
+            return float(str(value).replace(',', '.').strip())
+        except (TypeError, ValueError):
+            return 0.0
 
-        final_slide = None
-        for slide in presentation.slides:
-            for shape in pptx.iter_shapes(slide.shapes):
-                if shape.has_text_frame and 'Примеры вскрытия резервов производительности' in shape.text_frame.text:
-                    final_slide = slide
-                    break
-        
-        if final_slide is None:
-            return None
+    @staticmethod
+    def _is_positive_arrow(arrow, red: RGBColor) -> bool:
+        try:
+            return arrow.fill.fore_color.rgb != red
+        except Exception:
+            return True
 
-        shapes_sorted = []
-        for shape in pptx.iter_shapes(slide.shapes):
-            shapes_sorted.append(shape)
-        
+    @staticmethod
+    def _card_from_slide(slide, user_id: uuid.UUID, category_id: uuid.UUID, visibility: CardVisibility):
+        shapes_sorted = list(pptx.iter_shapes(slide.shapes))
         shapes_sorted.sort(key=lambda x: (x.top, x.left))
 
-        texts = []
-        for shape in shapes_sorted:
-            if shape.has_text_frame:
-                texts.append(shape.text_frame.text)
+        texts = [
+            shape.text_frame.text
+            for shape in shapes_sorted
+            if shape.has_text_frame
+        ]
+        if len(texts) < 30:
+            return None
+
+        marker = 'Примеры вскрытия резервов производительности'
+        if not any(marker in text for text in texts):
+            return None
 
         photo = None
         arrows = []
-        for slide in presentation.slides:
-            for shape in shapes_sorted:
-                if shape.shape_type == MSO_SHAPE_TYPE.PICTURE:
-                    slide_part, rId = shape.part, shape._element.blip_rId
-                    image_part = slide_part.related_part(rId)
-                    photo = image_part.blob
-                    continue
-                if shape.shape_type != MSO_SHAPE_TYPE.AUTO_SHAPE:
-                    continue
-                if shape.auto_shape_type != MSO_SHAPE.UP_ARROW:
-                    continue
-                
-                arrows.append(shape)
+        for shape in shapes_sorted:
+            if shape.shape_type == MSO_SHAPE_TYPE.PICTURE:
+                photo = shape.image.blob
+                continue
+            if shape.shape_type != MSO_SHAPE_TYPE.AUTO_SHAPE:
+                continue
+            if shape.auto_shape_type != MSO_SHAPE.UP_ARROW:
+                continue
+            arrows.append(shape)
         arrows.sort(key=lambda x: (x.top, x.left))
+        if len(arrows) < 3:
+            return None
 
         red = RGBColor.from_string('FF0000')
         activities_max_idx = len(texts) - 30
         activities = []
         for i in range(9, activities_max_idx + 1):
-            activities.append(texts[i].strip())
+            for line in texts[i].splitlines():
+                line = line.strip()
+                if line:
+                    activities.append(line)
+
+        title_block = texts[2].split('\n')
+        title = title_block[0].strip()
+        industry = title_block[1].strip() if len(title_block) > 1 else ''
 
         return Card(
-            title=texts[2].split('\n')[0],
-            industry=texts[2].split('\n')[1],
-            pilot_stream=texts[3],
-            result_title_1=texts[8],
-            is_positive_result_1=arrows[0].fill.fore_color.rgb != red,
-            result_old_1=texts[-24],
-            result_new_1=texts[-28],
-            
-            result_title_2=texts[-20],
-            is_positive_result_2=arrows[1].fill.fore_color.rgb != red,
-            result_old_2=texts[-14],
-            result_new_2=texts[-16],
+            title=title,
+            industry=industry,
+            pilot_stream=texts[3].strip(),
+            result_title_1=texts[8].strip(),
+            is_positive_result_1=Card._is_positive_arrow(arrows[0], red),
+            result_old_1=Card._parse_number(texts[-24]),
+            result_new_1=Card._parse_number(texts[-28]),
 
-            result_title_3=texts[-10],
-            is_positive_result_3=arrows[2].fill.fore_color.rgb != red,
-            result_old_3=texts[-3],
-            result_new_3=texts[-5],
+            result_title_2=texts[-20].strip(),
+            is_positive_result_2=Card._is_positive_arrow(arrows[1], red),
+            result_old_2=Card._parse_number(texts[-14]),
+            result_new_2=Card._parse_number(texts[-16]),
+
+            result_title_3=texts[-10].strip(),
+            is_positive_result_3=Card._is_positive_arrow(arrows[2], red),
+            result_old_3=Card._parse_number(texts[-3]),
+            result_new_3=Card._parse_number(texts[-5]),
 
             photo=photo,
             activities=activities,
@@ -145,6 +154,37 @@ class Card(SQLModel, table=True):
             visibility=visibility,
             created_at=datetime.datetime.now(datetime.timezone.utc)
         )
+
+    @staticmethod
+    async def parse_pptx_slides(
+        user_id: uuid.UUID,
+        file_data: bytes,
+        category_id: uuid.UUID,
+        visibility: CardVisibility,
+    ):
+        """Разбирает все слайды-карточки презентации, не сохраняя их в БД."""
+        presentation = Presentation(io.BytesIO(file_data))
+        result = []
+        for slide_index, slide in enumerate(presentation.slides, start=1):
+            card = Card._card_from_slide(slide, user_id, category_id, visibility)
+            if card is not None:
+                result.append((slide_index, card))
+        return result
+
+    @staticmethod
+    async def from_pptx_slides(
+        user_id: uuid.UUID,
+        file_data: bytes,
+        category_id: uuid.UUID,
+        visibility: CardVisibility,
+    ):
+        parsed = await Card.parse_pptx_slides(user_id, file_data, category_id, visibility)
+        return [card for _, card in parsed]
+
+    @staticmethod
+    async def from_pptx(user_id: uuid.UUID, file_data: bytes, category_id: uuid.UUID, visibility: CardVisibility):
+        cards = await Card.from_pptx_slides(user_id, file_data, category_id, visibility)
+        return cards[0] if cards else None
 
     async def to_presentation(self) -> Presentation:
         presentation = Presentation(TEMPLATE_PATH)

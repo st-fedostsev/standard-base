@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Request, Depends, Security, Response, status, UploadFile, Form
+from fastapi import APIRouter, Request, Depends, Security, Response, status, UploadFile, Form, File
 from sqlmodel import Session, select, column, or_, and_, func
 from database.session import get_session
 from models import User, AuthCode, UserRole, Card, CardCategory, CardStatus, CardVisibility, LogEvent, LogName, LogStatus, LogCategory
@@ -38,6 +38,147 @@ router = APIRouter(
         }
     }
 )
+
+
+def _get_user(credentials, session: Session, response: Response):
+    if not credentials:
+        response.status_code = status.HTTP_401_UNAUTHORIZED
+        return None, Message(msg='Не передан JWT токен или JWT токен неверный')
+    user_id = uuid.UUID(credentials['id'])
+    user = session.exec(select(User).where(User.id == user_id)).first()
+    if user is None:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return None, Message(msg='Пользователь не найден')
+    return user, None
+
+
+def _visible_cards_query(user: Optional[User]):
+    if user is None:
+        return select(Card).where(and_(
+            Card.visibility == CardVisibility.public,
+            Card.status == CardStatus.published,
+        ))
+
+    if user.role == UserRole.author:
+        return select(Card).where(and_(
+            or_(
+                Card.visibility == CardVisibility.public,
+                Card.visibility == CardVisibility.protected,
+                and_(Card.visibility == CardVisibility.private, Card.author_id == user.id),
+            ),
+            or_(
+                Card.status == CardStatus.published,
+                Card.author_id == user.id,
+            ),
+        ))
+    if user.role == UserRole.admin:
+        return select(Card)
+    if user.role == UserRole.auth_guest:
+        return select(Card).where(and_(
+            or_(
+                Card.visibility == CardVisibility.public,
+                Card.visibility == CardVisibility.protected,
+            ),
+            Card.status == CardStatus.published,
+        ))
+
+    return select(Card).where(and_(
+        Card.visibility == CardVisibility.public,
+        Card.status == CardStatus.published,
+    ))
+
+
+def _apply_card_filters(q, filters: CardFilterData):
+    if filters.created_from is not None:
+        q = q.where(Card.created_at >= filters.created_from)
+    if filters.created_to is not None:
+        q = q.where(Card.created_at < filters.created_to)
+    if filters.title is not None:
+        q = q.where(column('title').ilike(f'%{filters.title}%'))
+    if filters.author_ids is not None:
+        q = q.where(column('author_id').in_(filters.author_ids))
+    if filters.statuses is not None:
+        q = q.where(column('status').in_(filters.statuses))
+    if filters.categories is not None:
+        q = q.where(column('category_id').in_(filters.categories))
+    if filters.visibilities is not None:
+        q = q.where(column('visibility').in_(filters.visibilities))
+    return q
+
+
+def _select_cards(user: Optional[User], filters: CardExportMultipleData, session: Session):
+    ids = filters.ids
+    if ids is not None and len(ids) == 0:
+        return []
+
+    q = _apply_card_filters(_visible_cards_query(user), filters)
+    if ids is not None:
+        q = q.where(column('id').in_(ids))
+    if filters.excluded_ids:
+        q = q.where(~column('id').in_(filters.excluded_ids))
+
+    cards = session.exec(q).all()
+    if ids is not None:
+        by_id = {card.id: card for card in cards}
+        cards = [by_id[card_id] for card_id in ids if card_id in by_id]
+    return cards
+
+
+def _card_to_result(card: Card, session: Session):
+    category = session.exec(
+        select(CardCategory).where(CardCategory.id == card.category_id)
+    ).first()
+    if category is None:
+        return None
+
+    author = session.exec(select(User).where(User.id == card.author_id)).first()
+    if author is not None:
+        author_info = AuthorInfo(**dict(author))
+    else:
+        author_info = AuthorInfo(
+            id=card.author_id,
+            first_name='Неизвестно',
+            last_name='Неизвестно',
+            patronymic='Неизвестно'
+        )
+
+    return CardGetResult(
+        id=card.id,
+        title=card.title,
+        industry=card.industry,
+        pilot_stream=card.pilot_stream,
+        results=[
+            ResultInfo(
+                title=card.result_title_1,
+                before=card.result_old_1,
+                after=card.result_new_1,
+                is_positive=card.is_positive_result_1,
+            ),
+            ResultInfo(
+                title=card.result_title_2,
+                before=card.result_old_2,
+                after=card.result_new_2,
+                is_positive=card.is_positive_result_2,
+            ),
+            ResultInfo(
+                title=card.result_title_3,
+                before=card.result_old_3,
+                after=card.result_new_3,
+                is_positive=card.is_positive_result_3,
+            )
+        ],
+        activities=card.activities,
+        photo=base64.b64encode(card.photo).decode() if card.photo is not None else None,
+        category=CategoryInfo(**dict(category)),
+        author=author_info,
+        status=card.status,
+        visibility=card.visibility,
+        created_at=card.created_at
+    )
+
+
+def _import_error(file_name: str, msg: str) -> CardImportFileError:
+    return CardImportFileError(file_name=file_name, msg=msg)
 
 @router.post(
     '/create',
@@ -117,10 +258,7 @@ async def get_cards(
     session: Session = Depends(get_session), 
     credentials: JwtAuthorizationCredentials = Security(access_security)
 ):
-    q = select(Card).where(and_(
-        Card.visibility == CardVisibility.public,
-        Card.status == CardStatus.published,
-    ))
+    user = None
     if credentials is not None:
         user_id = uuid.UUID(credentials['id'])
         user_q = select(User).where(User.id == user_id)
@@ -129,48 +267,7 @@ async def get_cards(
             response.status_code = status.HTTP_403_FORBIDDEN
             return Message(msg='Пользователь не найден')
 
-        if user.role == UserRole.author:
-            q = select(Card).where(and_(
-                or_(
-                    Card.visibility == CardVisibility.public,
-                    Card.visibility == CardVisibility.protected,
-                    and_(Card.visibility == CardVisibility.private, Card.author_id == user.id),
-                ),
-                or_(
-                    Card.status == CardStatus.published,
-                    Card.author_id == user.id,
-                ),
-            ))
-        elif user.role == UserRole.admin:
-            q = select(Card)
-        elif user.role == UserRole.auth_guest:
-            q = select(Card).where(and_(
-                or_(
-                    Card.visibility == CardVisibility.public,
-                    Card.visibility == CardVisibility.protected,
-                ),
-                Card.status == CardStatus.published,
-            ))
-        else:
-            q = select(Card).where(and_(
-                Card.visibility == CardVisibility.public,
-                Card.status == CardStatus.published,
-            ))
-
-    if card_get_data.created_from is not None:
-        q = q.where(Card.created_at >= card_get_data.created_from)
-    if card_get_data.created_to is not None:
-        q = q.where(Card.created_at < card_get_data.created_to)
-    if card_get_data.title is not None:
-        q = q.where(column('title').ilike(f'%{card_get_data.title}%'))
-    if card_get_data.author_ids is not None:
-        q = q.where(column('author_id').in_(card_get_data.author_ids))
-    if card_get_data.statuses is not None:
-        q = q.where(column('status').in_(card_get_data.statuses))
-    if card_get_data.categories is not None:
-        q = q.where(column('category_id').in_(card_get_data.categories))
-    if card_get_data.visibilities is not None:
-        q = q.where(column('visibility').in_(card_get_data.visibilities))
+    q = _apply_card_filters(_visible_cards_query(user), card_get_data)
 
     count = session.exec(
         select(func.count()).select_from(q.subquery())
@@ -181,55 +278,9 @@ async def get_cards(
 
     result = []
     for card in cards:
-        q = select(CardCategory).where(CardCategory.id == card.category_id)
-        category = session.exec(q).first()
-        if category is None:
-            continue
-        q = select(User).where(User.id == card.author_id)
-        author = session.exec(q).first()
-        author_info = None
-        if author is not None:
-            author_info = AuthorInfo(**dict(author))
-        else:
-            author_info = AuthorInfo(
-                id=card.author_id,
-                first_name='Неизвестно',
-                last_name='Неизвестно',
-                patronymic='Неизвестно'
-            )
-        result.append(CardGetResult(
-            id=card.id,
-            title=card.title,
-            industry=card.industry,
-            pilot_stream=card.pilot_stream,
-            results=[
-                ResultInfo(
-                    title=card.result_title_1,
-                    before=card.result_old_1,
-                    after=card.result_new_1,
-                    is_positive=card.is_positive_result_1,
-                ),
-                ResultInfo(
-                    title=card.result_title_2,
-                    before=card.result_old_2,
-                    after=card.result_new_2,
-                    is_positive=card.is_positive_result_2,
-                ),
-                ResultInfo(
-                    title=card.result_title_3,
-                    before=card.result_old_3,
-                    after=card.result_new_3,
-                    is_positive=card.is_positive_result_3,
-                )
-            ],
-            activities=card.activities,
-            photo=base64.b64encode(card.photo).decode() if card.photo is not None else None,
-            category=CategoryInfo(**dict(category)),
-            author=author_info,
-            status=card.status,
-            visibility=card.visibility,
-            created_at=card.created_at
-        ))
+        card_result = _card_to_result(card, session)
+        if card_result is not None:
+            result.append(card_result)
 
     return CardGetResultWithCount(count=count, result=result)
 
@@ -243,26 +294,17 @@ async def export(
     session: Session = Depends(get_session), 
     credentials: JwtAuthorizationCredentials = Security(access_security)
 ):
-    if not credentials:
-        response.status_code = status.HTTP_401_UNAUTHORIZED
-        return Message(msg='Не передан JWT токен или JWT токен неверный')
-    user_id = uuid.UUID(credentials['id'])
-    q = select(User).where(User.id == user_id)
-    user = session.exec(q).first()
-    if user is None:
-        response.status_code = status.HTTP_403_FORBIDDEN
-        return Message(msg='Пользователь не найден')
+    user, error = _get_user(credentials, session, response)
+    if error is not None:
+        return error
 
-    q = select(Card).where(Card.id == card_export_data.id)
-    card = session.exec(q).first()
+    card = session.exec(
+        _visible_cards_query(user).where(Card.id == card_export_data.id)
+    ).first()
     if card is None:
         response.status_code = status.HTTP_404_NOT_FOUND
         return Message(msg='Карточка не найдена')
-    
-    if (card.visibility == CardVisibility.private) and (user.id != card.author_id) and (user.role != UserRole.admin):
-        response.status_code = status.HTTP_403_FORBIDDEN
-        return Message(msg='Недостаточно прав')
-    
+
     result = await card.to_pptx()
     return Response(
         content=result,
@@ -273,42 +315,53 @@ async def export(
     )
 
 @router.post(
+    '/export_preview',
+    summary='Предпросмотр экспорта карточек'
+)
+async def export_preview(
+    response: Response,
+    card_export_multiple_data: CardExportMultipleData,
+    session: Session = Depends(get_session),
+    credentials: JwtAuthorizationCredentials = Security(access_security)
+):
+    user, error = _get_user(credentials, session, response)
+    if error is not None:
+        return error
+
+    cards = _select_cards(user, card_export_multiple_data, session)
+    result = [
+        card_result
+        for card in cards
+        if (card_result := _card_to_result(card, session)) is not None
+    ]
+
+    return CardGetResultWithCount(count=len(result), result=result)
+
+@router.post(
     '/export_multiple',
     summary='Экспортировать несколько карточек'
 )
-async def export(   
+async def export_multiple(
     response: Response,
     card_export_multiple_data: CardExportMultipleData,
     session: Session = Depends(get_session), 
     credentials: JwtAuthorizationCredentials = Security(access_security)
 ):
-    if not credentials:
-        response.status_code = status.HTTP_401_UNAUTHORIZED
-        return Message(msg='Не передан JWT токен или JWT токен неверный')
-    user_id = uuid.UUID(credentials['id'])
-    q = select(User).where(User.id == user_id)
-    user = session.exec(q).first()
-    if user is None:
-        response.status_code = status.HTTP_403_FORBIDDEN
-        return Message(msg='Пользователь не найден')
+    user, error = _get_user(credentials, session, response)
+    if error is not None:
+        return error
 
-    q = select(Card).where(column('id').in_(card_export_multiple_data.ids))
-    cards = session.exec(q).all()
-    if cards is None or len(cards) == 0:
+    cards = _select_cards(user, card_export_multiple_data, session)
+    if len(cards) == 0:
         response.status_code = status.HTTP_404_NOT_FOUND
-        return Message(msg='Карточка не найдена')
-    
-    for card in cards:
-        if (card.visibility == CardVisibility.private) and (user.id != card.author_id) and (user.role != UserRole.admin):
-            response.status_code = status.HTTP_403_FORBIDDEN
-            return Message(msg='Недостаточно прав')
+        return Message(msg='Карточки не найдены')
     
     result = await Card.merge_to_pptx(cards)
     return Response(
         content=result,
         media_type='application/vnd.openxmlformats-officedocument.presentationml.presentation',
         headers={
-            'Content-Disposition': f"attachment; filename*=UTF-8''export.pptx"
+            'Content-Disposition': "attachment; filename*=UTF-8''standarty-i-praktiki.pptx"
         }
     )
 
@@ -348,6 +401,129 @@ async def import_card(
     session.commit()
 
     return CardImportResult(id=card.id)
+
+@router.post(
+    '/import_preview',
+    summary='Предпросмотр импорта карточек'
+)
+async def import_preview(
+    response: Response,
+    files: list[UploadFile] = File(...),
+    session: Session = Depends(get_session),
+    credentials: JwtAuthorizationCredentials = Security(access_security)
+):
+    user, error = _get_user(credentials, session, response)
+    if error is not None:
+        return error
+
+    if user.role not in [UserRole.author, UserRole.admin]:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Недостаточно прав')
+
+    items = []
+    errors = []
+    for upload in files:
+        file_name = upload.filename or 'presentation.pptx'
+        try:
+            file_data = await upload.read()
+            parsed = await Card.parse_pptx_slides(
+                user.id,
+                file_data,
+                uuid.uuid4(),
+                CardVisibility.private,
+            )
+        except Exception:
+            errors.append(_import_error(file_name, 'Не удалось прочитать презентацию'))
+            continue
+
+        if len(parsed) == 0:
+            errors.append(_import_error(file_name, 'Слайды с карточками не найдены'))
+            continue
+
+        for slide_index, card in parsed:
+            items.append(CardImportPreviewItem(
+                file_name=file_name,
+                slide_index=slide_index,
+                title=card.title,
+                industry=card.industry,
+                pilot_stream=card.pilot_stream,
+                results=[
+                    ResultInfo(
+                        title=card.result_title_1,
+                        before=card.result_old_1,
+                        after=card.result_new_1,
+                        is_positive=card.is_positive_result_1,
+                    ),
+                    ResultInfo(
+                        title=card.result_title_2,
+                        before=card.result_old_2,
+                        after=card.result_new_2,
+                        is_positive=card.is_positive_result_2,
+                    ),
+                    ResultInfo(
+                        title=card.result_title_3,
+                        before=card.result_old_3,
+                        after=card.result_new_3,
+                        is_positive=card.is_positive_result_3,
+                    ),
+                ],
+                activities=card.activities,
+                photo=base64.b64encode(card.photo).decode() if card.photo is not None else None,
+            ))
+
+    return CardImportPreviewResult(items=items, errors=errors)
+
+@router.post(
+    '/import_multiple',
+    summary='Импортировать карточки из нескольких презентаций'
+)
+async def import_multiple(
+    response: Response,
+    category_id: uuid.UUID,
+    visibility: CardVisibility,
+    files: list[UploadFile] = File(...),
+    session: Session = Depends(get_session),
+    credentials: JwtAuthorizationCredentials = Security(access_security)
+):
+    user, error = _get_user(credentials, session, response)
+    if error is not None:
+        return error
+
+    if user.role not in [UserRole.author, UserRole.admin]:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Недостаточно прав')
+
+    cards = []
+    errors = []
+    for upload in files:
+        file_name = upload.filename or 'presentation.pptx'
+        try:
+            file_data = await upload.read()
+            parsed = await Card.from_pptx_slides(
+                user.id,
+                file_data,
+                category_id,
+                visibility,
+            )
+        except Exception:
+            errors.append(_import_error(file_name, 'Не удалось прочитать презентацию'))
+            continue
+
+        if len(parsed) == 0:
+            errors.append(_import_error(file_name, 'Слайды с карточками не найдены'))
+            continue
+
+        cards.extend(parsed)
+
+    if len(cards) > 0:
+        session.add_all(cards)
+        session.commit()
+
+    return CardImportMultipleResult(
+        ids=[card.id for card in cards],
+        count=len(cards),
+        errors=errors,
+    )
 
 @router.post(
     '/get_categories',

@@ -31,22 +31,25 @@ class CardCreateData(BaseModel):
     #status: CardStatus
     visibility: CardVisibility
 
-class CardGetData(BaseModel):
-    created_from: Optional[datetime.datetime]
-    created_to: Optional[datetime.datetime]
-    title: Optional[str]
-    author_ids: Optional[list[uuid.UUID]]
-    statuses: Optional[list[CardStatus]]
-    categories: Optional[list[uuid.UUID]]
+class CardFilterData(BaseModel):
+    created_from: Optional[datetime.datetime] = None
+    created_to: Optional[datetime.datetime] = None
+    title: Optional[str] = None
+    author_ids: Optional[list[uuid.UUID]] = None
+    statuses: Optional[list[CardStatus]] = None
+    categories: Optional[list[uuid.UUID]] = None
     visibilities: Optional[list[CardVisibility]] = None
+
+class CardGetData(CardFilterData):
     limit: int
     offset: int
 
 class CardExportData(BaseModel):
     id: uuid.UUID
 
-class CardExportMultipleData(BaseModel):
-    ids: list[uuid.UUID]
+class CardExportMultipleData(CardFilterData):
+    ids: Optional[list[uuid.UUID]] = None
+    excluded_ids: Optional[list[uuid.UUID]] = None
 
 class CardGetResult(BaseModel):
     id: uuid.UUID
@@ -68,6 +71,29 @@ class CardGetResultWithCount(BaseModel):
 
 class CardImportResult(BaseModel):
     id: uuid.UUID
+
+class CardImportPreviewItem(BaseModel):
+    file_name: str
+    slide_index: int
+    title: str
+    industry: str
+    pilot_stream: str
+    results: list[ResultInfo]
+    activities: list[str]
+    photo: Optional[str]
+
+class CardImportFileError(BaseModel):
+    file_name: str
+    msg: str
+
+class CardImportPreviewResult(BaseModel):
+    items: list[CardImportPreviewItem]
+    errors: list[CardImportFileError]
+
+class CardImportMultipleResult(BaseModel):
+    ids: list[uuid.UUID]
+    count: int
+    errors: list[CardImportFileError]
 
 class GetCategoryData(BaseModel):
     limit: int
