@@ -3,6 +3,7 @@ import type {
   CardExportSelection,
   CardImportMultipleResponse,
   CardImportPreviewResponse,
+  CardImportSelectionItem,
   CardListResponse,
   CardResponse,
   CardVisibility,
@@ -24,6 +25,7 @@ type ImportCardsPayload = {
   category_id: string;
   visibility: CardVisibility;
   files: File[];
+  selection?: CardImportSelectionItem[];
 };
 
 function toExportPayload(selection: CardExportSelection) {
@@ -153,6 +155,10 @@ export class CardsApi {
     const formData = new FormData();
 
     appendFiles(formData, payload.files);
+
+    if (payload.selection && payload.selection.length > 0) {
+      formData.append('selection', JSON.stringify(payload.selection));
+    }
 
     const { data } = await this.http.post<CardImportMultipleResponse>(
       '/cards/import_multiple',

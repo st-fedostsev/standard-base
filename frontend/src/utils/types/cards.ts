@@ -129,6 +129,7 @@ export type CardListResponse = {
 /** Слайд, распознанный при предпросмотре импорта. */
 export type CardImportPreviewItem = {
   fileName: string;
+  fileIndex: number;
   slideIndex: number;
   title: string;
   industry: string;
@@ -136,6 +137,12 @@ export type CardImportPreviewItem = {
   results: CardResult[];
   activities: string[];
   photo: string | null;
+};
+
+/** Один выбранный слайд для импорта. */
+export type CardImportSelectionItem = {
+  file_index: number;
+  slide_index: number;
 };
 
 /** Ошибка разбора одного файла при импорте. */

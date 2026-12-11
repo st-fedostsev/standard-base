@@ -157,15 +157,30 @@ export function CardsPage() {
     await openExportPreview({ ids: [card.id] });
   };
 
-  const confirmExport = async (): Promise<void> => {
+  const confirmExport = async (selectedKeys: string[]): Promise<void> => {
     if (exportPreview === null || isExporting) {
       return;
     }
 
+    const selected = new Set(selectedKeys);
+    const selectedCards = exportPreview.cards.filter((card) =>
+      selected.has(card.id)
+    );
+
+    if (selectedCards.length === 0) {
+      showToast({ message: 'Выберите хотя бы один слайд', use: 'warning' });
+      return;
+    }
+
+    const selection: CardExportSelection =
+      selectedCards.length === exportPreview.cards.length
+        ? exportPreview.selection
+        : { ids: selectedCards.map((card) => card.id) };
+
     setIsExporting(true);
 
     try {
-      await api.Cards.downloadExportMultiple(exportPreview.selection);
+      await api.Cards.downloadExportMultiple(selection);
       showToast({ message: 'Экспорт карточек начат', use: 'success' });
       setExportPreview(null);
     } catch {
@@ -395,15 +410,15 @@ export function CardsPage() {
       <SlidesPreviewModal
         open={exportPreview !== null}
         slides={exportSlides}
-        title='Предпросмотр экспорта'
-        confirmLabel='Экспортировать'
+        title='Экспорт: выбор слайдов'
+        confirmLabel='Готово'
         isSubmitting={isExporting}
         onClose={() => {
           if (!isExporting) {
             setExportPreview(null);
           }
         }}
-        onConfirm={() => void confirmExport()}
+        onConfirm={(selectedKeys) => void confirmExport(selectedKeys)}
       />
     </>
   );

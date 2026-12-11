@@ -74,7 +74,13 @@ function ResultPreview({ result }: { result: CardResult }) {
 }
 
 /** Превью слайда карточки в стиле презентации. */
-export function SlidePreview({ slide }: { slide: SlidePreviewData }) {
+export function SlidePreview({
+  slide,
+  flat = false,
+}: {
+  slide: SlidePreviewData;
+  flat?: boolean;
+}) {
   return (
     <Box
       sx={{
@@ -82,11 +88,11 @@ export function SlidePreview({ slide }: { slide: SlidePreviewData }) {
         width: '100%',
         aspectRatio: '16 / 9',
         overflow: 'hidden',
-        border: '1px solid',
+        border: flat ? 'none' : '1px solid',
         borderColor: 'divider',
         borderRadius: 1,
         bgcolor: '#FFFFFF',
-        boxShadow: 1,
+        boxShadow: flat ? 'none' : 1,
       }}
     >
       <Box

@@ -118,10 +118,18 @@ export function ImportCardModal({
     }
   };
 
-  const handleImport = async () => {
-    if (preview === null || isImporting) {
+  const handleImport = async (selectedKeys: string[]) => {
+    if (preview === null || isImporting || selectedKeys.length === 0) {
       return;
     }
+
+    const selected = new Set(selectedKeys);
+    const selection = preview.items
+      .filter((item) => selected.has(`${item.fileIndex}:${item.slideIndex}`))
+      .map((item) => ({
+        file_index: item.fileIndex,
+        slide_index: item.slideIndex,
+      }));
 
     setIsImporting(true);
 
@@ -130,6 +138,7 @@ export function ImportCardModal({
         category_id: categoryId,
         visibility,
         files,
+        selection,
       });
 
       if (result.count === 0) {
@@ -165,8 +174,8 @@ export function ImportCardModal({
   };
 
   const slides: SlidePreviewData[] =
-    preview?.items.map((item, index) => ({
-      key: `${item.fileName}-${item.slideIndex}-${index}`,
+    preview?.items.map((item) => ({
+      key: `${item.fileIndex}:${item.slideIndex}`,
       title: item.title,
       industry: item.industry,
       pilotStream: item.pilotStream,
@@ -181,12 +190,12 @@ export function ImportCardModal({
       <SlidesPreviewModal
         open={open}
         slides={slides}
-        title='Предпросмотр импорта'
-        confirmLabel={`Импортировать ${slides.length}`}
+        title='Импорт: выбор файлов'
+        confirmLabel='Готово'
         isSubmitting={isImporting}
         error={formatFileErrors(preview.errors)}
         onClose={handlePreviewClose}
-        onConfirm={() => void handleImport()}
+        onConfirm={(selectedKeys) => void handleImport(selectedKeys)}
       />
     );
   }
