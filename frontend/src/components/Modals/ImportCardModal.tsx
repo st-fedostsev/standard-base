@@ -39,7 +39,12 @@ function formatFileErrors(errors: CardImportFileError[]): string | null {
   return errors.map((error) => `${error.fileName}: ${error.msg}`).join('\n');
 }
 
-/** Импорт карточек из PPTX: файлы, категория, видимость и предпросмотр слайдов. */
+type SlideSettings = {
+  categoryId: string;
+  visibility: CardVisibility;
+};
+
+/** Импорт карточек из PPTX: файлы, предпросмотр и настройки каждого слайда. */
 export function ImportCardModal({
   open,
   categories,
@@ -48,22 +53,27 @@ export function ImportCardModal({
 }: ImportCardModalProps) {
   const { showToast } = useToast();
 
-  const [categoryId, setCategoryId] = useState('');
-  const [visibility, setVisibility] = useState<CardVisibility>('public');
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<CardImportPreviewResponse | null>(
     null
   );
+  const [settings, setSettings] = useState<Record<string, SlideSettings>>({});
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
 
   const reset = () => {
-    setCategoryId('');
-    setVisibility('public');
     setFiles([]);
     setError(null);
     setPreview(null);
+    setSettings({});
+  };
+
+  const updateSetting = (key: string, patch: Partial<SlideSettings>): void => {
+    setSettings((prev) => ({
+      ...prev,
+      [key]: { ...prev[key], ...patch },
+    }));
   };
 
   const handleClose = () => {
@@ -91,8 +101,8 @@ export function ImportCardModal({
       return;
     }
 
-    if (!categoryId) {
-      setError('Выберите категорию');
+    if (categories.length === 0) {
+      setError('Сначала создайте хотя бы одну категорию');
       return;
     }
 
@@ -110,6 +120,15 @@ export function ImportCardModal({
         return;
       }
 
+      const defaultSettings: Record<string, SlideSettings> = {};
+      result.items.forEach((item) => {
+        defaultSettings[`${item.fileIndex}:${item.slideIndex}`] = {
+          categoryId: categories[0].id,
+          visibility: 'public',
+        };
+      });
+
+      setSettings(defaultSettings);
       setPreview(result);
     } catch {
       setError('Не удалось разобрать презентации. Проверьте файлы.');
@@ -126,17 +145,30 @@ export function ImportCardModal({
     const selected = new Set(selectedKeys);
     const selection = preview.items
       .filter((item) => selected.has(`${item.fileIndex}:${item.slideIndex}`))
-      .map((item) => ({
-        file_index: item.fileIndex,
-        slide_index: item.slideIndex,
-      }));
+      .map((item) => {
+        const key = `${item.fileIndex}:${item.slideIndex}`;
+        const itemSettings = settings[key];
+
+        return {
+          file_index: item.fileIndex,
+          slide_index: item.slideIndex,
+          category_id: itemSettings?.categoryId ?? '',
+          visibility: itemSettings?.visibility ?? 'public',
+        };
+      });
+
+    if (selection.some((item) => !item.category_id)) {
+      showToast({
+        message: 'Укажите категорию для каждого выбранного слайда',
+        use: 'warning',
+      });
+      return;
+    }
 
     setIsImporting(true);
 
     try {
       const result = await api.Cards.importCards({
-        category_id: categoryId,
-        visibility,
         files,
         selection,
       });
@@ -185,6 +217,65 @@ export function ImportCardModal({
       sourceLabel: `${item.fileName} · слайд ${item.slideIndex}`,
     })) ?? [];
 
+  const renderSlideDetails = (slide: SlidePreviewData) => {
+    const slideSettings = settings[slide.key];
+
+    if (!slideSettings) {
+      return null;
+    }
+
+    return (
+      <Box>
+        <Typography variant='subtitle2' sx={{ mb: 1, fontWeight: 600 }}>
+          Настройки выбранного слайда
+        </Typography>
+
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 1fr) auto' },
+            gap: 2,
+            alignItems: 'end',
+          }}
+        >
+          <NonModalTextFieldSelect
+            fullWidth
+            size='small'
+            label='Категория'
+            value={slideSettings.categoryId}
+            onChange={(event) =>
+              updateSetting(slide.key, { categoryId: event.target.value })
+            }
+          >
+            {categories.map((category) => (
+              <MenuItem key={category.id} value={category.id}>
+                {category.name}
+              </MenuItem>
+            ))}
+          </NonModalTextFieldSelect>
+
+          <Box>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+              sx={{ display: 'block' }}
+            >
+              Видимость
+            </Typography>
+            <Toggle
+              value={slideSettings.visibility}
+              options={VISIBILITY_OPTIONS}
+              onChange={(visibility) =>
+                updateSetting(slide.key, { visibility })
+              }
+              ariaLabel='Видимость карточки'
+            />
+          </Box>
+        </Box>
+      </Box>
+    );
+  };
+
   if (preview !== null) {
     return (
       <SlidesPreviewModal
@@ -196,6 +287,7 @@ export function ImportCardModal({
         error={formatFileErrors(preview.errors)}
         onClose={handlePreviewClose}
         onConfirm={(selectedKeys) => void handleImport(selectedKeys)}
+        renderSlideDetails={renderSlideDetails}
       />
     );
   }
@@ -235,37 +327,6 @@ export function ImportCardModal({
         id='import-card-form'
         onSubmit={(event) => void handlePreview(event)}
       >
-        <NonModalTextFieldSelect
-          fullWidth
-          size='small'
-          label='Категория'
-          value={categoryId}
-          onChange={(event) => setCategoryId(event.target.value)}
-        >
-          {categories.map((category) => (
-            <MenuItem key={category.id} value={category.id}>
-              {category.name}
-            </MenuItem>
-          ))}
-        </NonModalTextFieldSelect>
-
-        <Box sx={{ mt: 2 }}>
-          <Typography
-            variant='caption'
-            color='text.secondary'
-            sx={{ display: 'block' }}
-          >
-            Видимость
-          </Typography>
-          <Toggle
-            value={visibility}
-            options={VISIBILITY_OPTIONS}
-            onChange={setVisibility}
-            ariaLabel='Видимость карточки'
-            disabled={isPreviewing}
-          />
-        </Box>
-
         <Box sx={{ mt: 2 }}>
           <Typography
             variant='caption'

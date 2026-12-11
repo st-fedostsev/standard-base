@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import {
   Alert,
@@ -25,6 +25,7 @@ type SlidesPreviewModalProps = {
   error?: string | null;
   onClose: () => void;
   onConfirm: (selectedKeys: string[]) => void;
+  renderSlideDetails?: (slide: SlidePreviewData) => ReactNode;
 };
 
 type PreviewState = {
@@ -51,6 +52,7 @@ export function SlidesPreviewModal({
   error,
   onClose,
   onConfirm,
+  renderSlideDetails,
 }: SlidesPreviewModalProps) {
   const [state, setState] = useState<PreviewState>(() =>
     createInitialState(slides)
@@ -271,6 +273,10 @@ export function SlidesPreviewModal({
             )}
           </Box>
         </Box>
+
+        {renderSlideDetails && current !== null && (
+          <Box sx={{ mt: 2 }}>{renderSlideDetails(current)}</Box>
+        )}
 
         {current?.sourceLabel && (
           <Typography

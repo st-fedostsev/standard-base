@@ -22,10 +22,8 @@ type ImportCardPayload = {
 };
 
 type ImportCardsPayload = {
-  category_id: string;
-  visibility: CardVisibility;
   files: File[];
-  selection?: CardImportSelectionItem[];
+  selection: CardImportSelectionItem[];
 };
 
 function toExportPayload(selection: CardExportSelection) {
@@ -148,27 +146,18 @@ export class CardsApi {
     return data;
   };
 
-  /** Импортирует все слайды-карточки из нескольких презентаций. */
+  /** Импортирует все выбранные слайды из нескольких презентаций. */
   importCards = async (
     payload: ImportCardsPayload
   ): Promise<CardImportMultipleResponse> => {
     const formData = new FormData();
 
     appendFiles(formData, payload.files);
-
-    if (payload.selection && payload.selection.length > 0) {
-      formData.append('selection', JSON.stringify(payload.selection));
-    }
+    formData.append('selection', JSON.stringify(payload.selection));
 
     const { data } = await this.http.post<CardImportMultipleResponse>(
       '/cards/import_multiple',
-      formData,
-      {
-        params: {
-          category_id: payload.category_id,
-          visibility: payload.visibility,
-        },
-      }
+      formData
     );
 
     return data;

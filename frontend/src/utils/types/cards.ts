@@ -143,6 +143,8 @@ export type CardImportPreviewItem = {
 export type CardImportSelectionItem = {
   file_index: number;
   slide_index: number;
+  category_id: string;
+  visibility: CardVisibility;
 };
 
 /** Ошибка разбора одного файла при импорте. */
