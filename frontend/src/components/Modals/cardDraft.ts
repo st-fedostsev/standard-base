@@ -226,6 +226,7 @@ export function toCreateCardRequest(values: FormValues): CreateCardRequest {
 
 export function isEmptyDraft(values: FormValues): boolean {
   return (
+    values.visibility === 'public' &&
     !values.title.trim() &&
     !values.personalFlow.trim() &&
     !values.industry.trim() &&
