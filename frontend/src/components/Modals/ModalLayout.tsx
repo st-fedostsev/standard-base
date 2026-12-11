@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import type { ReactNode, Ref, WheelEvent } from 'react';
 
 import {
   Box,
@@ -28,11 +28,17 @@ type ModalLayoutProps = {
   contentRef?: Ref<HTMLDivElement>;
 };
 
+/** Отступ боковых кнопок от края диалога. */
+const RAIL_GAP = { xs: -20, sm: -30 };
+
 const railSx = (side: 'left' | 'right') => ({
   position: 'absolute',
   top: '50%',
-  transform: 'translateY(-50%)',
-  [side]: { xs: -14, sm: -22 },
+  [side]: RAIL_GAP,
+  transform: {
+    xs: 'translateY(-50%)',
+    sm: side === 'left' ? 'translate(-100%, -50%)' : 'translate(100%, -50%)',
+  },
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
@@ -54,6 +60,23 @@ export function ModalLayout({
   rightRail,
   contentRef,
 }: ModalLayoutProps) {
+  // Кнопки на рейлах лежат вне прокручиваемой области: пробрасываем колесо в контент,
+  // иначе наведение на кнопку блокирует прокрутку формы.
+  const scrollContentOnWheel = (event: WheelEvent<HTMLDivElement>) => {
+    if (typeof contentRef !== 'object' || contentRef === null) {
+      return;
+    }
+
+    const content = contentRef.current;
+
+    if (!content) {
+      return;
+    }
+
+    const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+    content.scrollTop += delta;
+  };
+
   return (
     <Dialog
       open={open}
@@ -80,8 +103,17 @@ export function ModalLayout({
 
       <DialogActions>{actions}</DialogActions>
 
-      {leftRail && <Box sx={railSx('left')}>{leftRail}</Box>}
-      {rightRail && <Box sx={railSx('right')}>{rightRail}</Box>}
+      {leftRail && (
+        <Box onWheel={scrollContentOnWheel} sx={railSx('left')}>
+          {leftRail}
+        </Box>
+      )}
+
+      {rightRail && (
+        <Box onWheel={scrollContentOnWheel} sx={railSx('right')}>
+          {rightRail}
+        </Box>
+      )}
     </Dialog>
   );
 }
