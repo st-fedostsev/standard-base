@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo",
+    "types": ["node", "vite/client"]
+  },
+  "include": [
+    "src/Test/**/*.ts",
+    "playwright.config.ts",
+    "playwright.live.config.ts"
+  ],
+  "exclude": []
+}
