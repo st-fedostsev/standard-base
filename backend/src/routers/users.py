@@ -3,7 +3,7 @@ from fastapi.responses import RedirectResponse
 from sqlmodel import Session, select
 from sqlalchemy.exc import IntegrityError
 from database.session import get_session
-from models import User, UserRole, AuthCode, AuthCodeType, AUTH_CODE_VALID_FOR, AUTH_CODE_MAX_TRIES, Notification, InviteCode, INVITE_CODE_VALID_FOR
+from models import User, UserRole, AuthCode, AuthCodeType, AUTH_CODE_VALID_FOR, AUTH_CODE_MAX_TRIES, Notification, InviteCode, INVITE_CODE_VALID_FOR, LogEvent, LogName, LogStatus, LogCategory
 from pwdlib import PasswordHash
 from notifiers.email_notifier import EmailNotifier, get_email_notifier
 from schemas.users import *
@@ -583,6 +583,16 @@ async def accept_invite(
         response.status_code = 404
         return Message(msg='Ссылка недействительна или срок её действия истек')
 
+    invite_id = code.id
+    invite_email = code.email
+    invite_role = code.role
+    parent_event = session.exec(
+        select(LogEvent)
+        .where(LogEvent.correlation_id == invite_id)
+        .where(LogEvent.name == LogName.invite_created)
+        .order_by(LogEvent.created_at.desc())
+    ).first()
+
     user = User(
         last_name=accept_invite_data.last_name, 
         first_name=accept_invite_data.first_name,
@@ -604,6 +614,22 @@ async def accept_invite(
     session.add(user)
     session.delete(code)
     session.commit()
+    await LogEvent.create_log_event(
+        session,
+        user.id,
+        LogName.invite_accepted,
+        LogStatus.successful,
+        LogCategory.invites,
+        correlation_id=invite_id,
+        parent_event_id=parent_event.id if parent_event is not None else None,
+        entity_type='invite',
+        entity_id=invite_id,
+        payload={
+            'email': invite_email,
+            'role': invite_role.value,
+            'user_id': str(user.id),
+        },
+    )
 
     response.set_cookie(
         key='refresh_token_cookie',

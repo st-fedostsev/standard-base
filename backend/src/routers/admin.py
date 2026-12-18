@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Request, Depends, Security, Response, status, Cookie, UploadFile
 from sqlmodel import Session, select, func, or_, column
 from database.session import get_session
-from models import User, UserRole, Card, CardCategory, LogEvent, InviteCode, INVITE_CODE_VALID_FOR
+from models import User, UserRole, Card, CardCategory, LogEvent, LogName, LogStatus, LogCategory, InviteCode, INVITE_CODE_VALID_FOR
 from notifiers.email_notifier import EmailNotifier, BaseNotifier, get_email_notifier
 from schemas.admin import *
 from schemas.common import Message
@@ -351,7 +351,31 @@ async def get_event_logs(
     if get_event_logs_data.status is not None:
         q = q.where(LogEvent.status == get_event_logs_data.status)
     if get_event_logs_data.category is not None:
-        q = q.where(LogEvent.category_id == get_event_logs_data.category)
+        q = q.where(LogEvent.category == get_event_logs_data.category)
+    if get_event_logs_data.event_id is not None:
+        q = q.where(LogEvent.id == get_event_logs_data.event_id)
+    if get_event_logs_data.correlation_id is not None:
+        q = q.where(LogEvent.correlation_id == get_event_logs_data.correlation_id)
+    if get_event_logs_data.entity_type is not None:
+        q = q.where(LogEvent.entity_type == get_event_logs_data.entity_type)
+    if get_event_logs_data.entity_id is not None:
+        q = q.where(LogEvent.entity_id == get_event_logs_data.entity_id)
+    if get_event_logs_data.query is not None and get_event_logs_data.query.strip():
+        search = get_event_logs_data.query.strip()
+        user_ids = select(User.id).where(or_(
+            User.email.ilike(f'%{search}%'),
+            User.first_name.ilike(f'%{search}%'),
+            User.last_name.ilike(f'%{search}%'),
+            User.patronymic.ilike(f'%{search}%'),
+        ))
+        query_conditions = [column('user_id').in_(user_ids)]
+        try:
+            parsed_event_id = uuid.UUID(search)
+        except ValueError:
+            parsed_event_id = None
+        if parsed_event_id is not None:
+            query_conditions.append(LogEvent.id == parsed_event_id)
+        q = q.where(or_(*query_conditions))
 
     count = session.exec(
         select(func.count()).select_from(q.subquery())
@@ -377,11 +401,17 @@ async def get_event_logs(
                 role=event_user.role,
                 email_verified=event_user.email_verified,
                 avatar=base64.b64encode(event_user.avatar).decode() if event_user.avatar is not None else None,
+                created_at=event_user.created_at,
             ),
             name=event.name,
             status=event.status,
             category=event.category,
-            created_at=event.created_at
+            created_at=event.created_at,
+            correlation_id=event.correlation_id,
+            parent_event_id=event.parent_event_id,
+            entity_type=event.entity_type,
+            entity_id=event.entity_id,
+            payload=event.payload,
         ))
 
     return GetEventLogsResultWithCount(count=count, result=result)
@@ -426,6 +456,20 @@ async def invite_user(
     )
     session.add(code)
     session.commit()
+    await LogEvent.create_log_event(
+        session,
+        user.id,
+        LogName.invite_created,
+        LogStatus.successful,
+        LogCategory.invites,
+        correlation_id=code.id,
+        entity_type='invite',
+        entity_id=code.id,
+        payload={
+            'email': code.email,
+            'role': code.role.value,
+        },
+    )
 
     return Message(msg='Приглашение отправлено')
 
@@ -489,7 +533,22 @@ async def revoke_invite(
     
     q = select(InviteCode).where(InviteCode.email == revoke_invite_data.email)
     invites = session.exec(q).all()
+    invite_id = invites[0].id if invites else None
     session.delete_all(invites)
     session.commit()
+    if invite_id is not None:
+        await LogEvent.create_log_event(
+            session,
+            user.id,
+            LogName.invite_revoked,
+            LogStatus.successful,
+            LogCategory.invites,
+            correlation_id=invite_id,
+            entity_type='invite',
+            entity_id=invite_id,
+            payload={
+                'email': revoke_invite_data.email,
+            },
+        )
 
     return Message(msg='Приглашение отозвано')
