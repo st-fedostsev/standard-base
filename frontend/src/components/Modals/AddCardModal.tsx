@@ -31,7 +31,6 @@ import {
   Button,
   Chip,
   IconButton,
-  Stack,
   Tooltip,
   Typography,
 } from '@mui/material';
@@ -524,26 +523,24 @@ export function AddCardModal({
           ) : undefined
         }
         rightRail={
-          <Stack spacing={1.5} sx={{ alignItems: 'center' }}>
-            {activeIndex < drafts.length - 1 && (
-              <Tooltip
-                placement='left'
-                arrow
-                title={<DraftPreview draft={drafts[activeIndex + 1]} />}
-              >
-                <span>
-                  <IconButton
-                    onClick={() => switchTo(activeIndex + 1)}
-                    disabled={isSubmitting}
-                    aria-label='Следующая карточка'
-                    sx={RAIL_BUTTON_SX}
-                  >
-                    <ChevronRight />
-                  </IconButton>
-                </span>
-              </Tooltip>
-            )}
-
+          activeIndex < drafts.length - 1 ? (
+            <Tooltip
+              placement='left'
+              arrow
+              title={<DraftPreview draft={drafts[activeIndex + 1]} />}
+            >
+              <span>
+                <IconButton
+                  onClick={() => switchTo(activeIndex + 1)}
+                  disabled={isSubmitting}
+                  aria-label='Следующая карточка'
+                  sx={RAIL_BUTTON_SX}
+                >
+                  <ChevronRight />
+                </IconButton>
+              </span>
+            </Tooltip>
+          ) : (
             <Tooltip placement='left' arrow title='Добавить карточку'>
               <span>
                 <IconButton
@@ -556,7 +553,7 @@ export function AddCardModal({
                 </IconButton>
               </span>
             </Tooltip>
-          </Stack>
+          )
         }
       >
         <CardDraftForm

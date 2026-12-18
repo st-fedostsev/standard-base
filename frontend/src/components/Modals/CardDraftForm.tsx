@@ -180,6 +180,7 @@ export function CardDraftForm({
             <InputLabel id='add-card-category-label'>Категория</InputLabel>
 
             <NonModalSelect<string>
+              fullWidth
               labelId='add-card-category-label'
               label='Категория'
               name='categoryId'

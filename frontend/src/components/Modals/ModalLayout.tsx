@@ -101,7 +101,7 @@ export function ModalLayout({
 
       <DialogContent ref={contentRef}>{children}</DialogContent>
 
-      <DialogActions>{actions}</DialogActions>
+      <DialogActions sx={{ px: 3 }}>{actions}</DialogActions>
 
       {leftRail && (
         <Box onWheel={scrollContentOnWheel} sx={railSx('left')}>
