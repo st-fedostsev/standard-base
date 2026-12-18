@@ -337,7 +337,7 @@ export function CardDraftForm({
                     }}
                   >
                     <SwitchField
-                      label='Положительный результат'
+                      label='Положительный результат?'
                       checked={metric.enabled}
                       onChange={(enabled) => updateMetricSwitch(index, enabled)}
                       disabled={disabled}
