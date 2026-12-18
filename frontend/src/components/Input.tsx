@@ -80,14 +80,45 @@ export function Input({
   const counter = showCounter ? `${value.length}/${maxLength}` : undefined;
   const describedBy = errorText ? errorId : helperText ? helperId : undefined;
 
+  const endAdornment =
+    counter || isPassword ? (
+      <InputAdornment position='end'>
+        {counter && (
+          <Typography
+            component='span'
+            variant='caption'
+            sx={{
+              color: isAtLimit ? 'warning.main' : 'text.secondary',
+              fontVariantNumeric: 'tabular-nums',
+              whiteSpace: 'nowrap',
+              userSelect: 'none',
+              mr: isPassword ? 0.5 : 0,
+            }}
+          >
+            {counter}
+          </Typography>
+        )}
+
+        {isPassword && (
+          <IconButton
+            aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'}
+            edge='end'
+            disabled={disabled}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => setShowPassword((previous) => !previous)}
+          >
+            {showPassword ? <VisibilityOffOutlined /> : <VisibilityOutlined />}
+          </IconButton>
+        )}
+      </InputAdornment>
+    ) : undefined;
+
   return (
     <ValidationContainer
       errorText={errorText}
       errorId={errorId}
       helperText={helperText}
       helperId={helperId}
-      counter={counter}
-      counterColor={isAtLimit ? 'warning.main' : 'text.secondary'}
     >
       {isLabelAbove && (
         <Typography
@@ -141,25 +172,7 @@ export function Input({
             readOnly,
           },
           input: {
-            endAdornment: isPassword ? (
-              <InputAdornment position='end'>
-                <IconButton
-                  aria-label={
-                    showPassword ? 'Скрыть пароль' : 'Показать пароль'
-                  }
-                  edge='end'
-                  disabled={disabled}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => setShowPassword((previous) => !previous)}
-                >
-                  {showPassword ? (
-                    <VisibilityOffOutlined />
-                  ) : (
-                    <VisibilityOutlined />
-                  )}
-                </IconButton>
-              </InputAdornment>
-            ) : undefined,
+            endAdornment,
           },
         }}
       />
