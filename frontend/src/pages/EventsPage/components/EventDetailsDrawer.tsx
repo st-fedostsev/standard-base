@@ -212,8 +212,12 @@ export function EventDetailsDrawer({
             </Typography>
 
             <Stack spacing={1.25}>
-              <DetailRow label='ФИО'>{getEventUserName(event.user)}</DetailRow>
-              <DetailRow label='Email'>{event.user.email}</DetailRow>
+              <DetailRow label='ФИО'>
+                <CopyableValue value={getEventUserName(event.user)} />
+              </DetailRow>
+              <DetailRow label='Email'>
+                <CopyableValue value={event.user.email} />
+              </DetailRow>
               <DetailRow label='Роль'>{ROLE_LABELS[event.user.role]}</DetailRow>
               <DetailRow label='UserID'>
                 <CopyableValue value={event.user.id} />
