@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 import uuid
 from models import CardStatus, CardVisibility
@@ -25,7 +25,8 @@ class CardCreateData(BaseModel):
     title: str
     industry: str
     pilot_stream: str
-    results: list[ResultInfo]
+    # Карточка хранит ровно три показателя, форма требует заполнить все.
+    results: list[ResultInfo] = Field(min_length=3, max_length=3)
     activities: list[str]
     category_id: uuid.UUID
     #status: CardStatus

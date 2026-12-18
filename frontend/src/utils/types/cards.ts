@@ -131,7 +131,7 @@ export type CreateCardRequest = {
   title: string;
   industry: string;
   pilot_stream: string;
-  results: CreateCardResult[];
+  results: [CreateCardResult, CreateCardResult, CreateCardResult];
   activities: string[];
   category_id: string;
   visibility: CardVisibility;

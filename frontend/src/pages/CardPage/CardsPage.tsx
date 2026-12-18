@@ -94,7 +94,10 @@ export function CardsPage() {
     photo: File | null
   ): Promise<void> => {
     await api.Cards.create(payload, photo);
-    await queryClient.invalidateQueries({ queryKey: ['cards'] });
+  };
+
+  const onCardsSent = () => {
+    void queryClient.invalidateQueries({ queryKey: ['cards'] });
     setSelection(createEmptySelection());
   };
 
@@ -294,6 +297,7 @@ export function CardsPage() {
         onClose={() => setAddCardOpen(false)}
         categories={categories}
         onSubmit={onSubmit}
+        onSent={onCardsSent}
       />
 
       <ImportCardModal

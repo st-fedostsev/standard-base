@@ -111,12 +111,6 @@ export function FileUpload({
 
   return (
     <ValidationContainer errorText={message} errorId={errorId}>
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 0.5 }}>
-        <Typography variant='caption' color='text.secondary'>
-          {value.length}/{maxFiles}
-        </Typography>
-      </Box>
-
       {!isFull && (
         <Box
           component='label'

@@ -69,6 +69,16 @@ def _code_id_response(code: AuthCode) -> CodeIdData:
     remaining = (expires_at - datetime.now(timezone.utc)).total_seconds()
     return CodeIdData(code_id=code.id, expires_in=max(0, math.ceil(remaining)))
 
+
+def _clear_refresh_cookie(response: Response) -> None:
+    response.delete_cookie(
+        'refresh_token_cookie',
+        path='/',
+        secure=COOKIE_SECURE,
+        httponly=True,
+        samesite='lax',
+    )
+
 @router.post(
     '/register',
     summary='Зарегистрировать пользователя'
@@ -226,6 +236,7 @@ async def check_code(
             response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
             return Message(msg='Почта уже используется')
 
+        _clear_refresh_cookie(response)
         return Message(msg='Данные сохранены')
     elif code.auth_code_type == AuthCodeType.password_change:
         user.password_hash = code.new_data['password']
@@ -233,6 +244,7 @@ async def check_code(
         session.add(user)
         session.delete(code)
         session.commit()
+        _clear_refresh_cookie(response)
         return Message(msg='Данные сохранены')
     response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
     return Message(msg='Действие не может быть выполнено')
@@ -392,9 +404,39 @@ async def change_avatar(
     '/refresh',
     summary='Обновления JWT токена'
 )
-async def refresh_token(response: Response, credentials: JwtAuthorizationCredentials = Security(refresh_security)):
-    access_token = access_security.create_access_token(subject=credentials.subject)
-    refresh_token = refresh_security.create_refresh_token(subject=credentials.subject, expires_delta=timedelta(days=2))
+async def refresh_token(
+    response: Response,
+    session: Session = Depends(get_session),
+    credentials: JwtAuthorizationCredentials = Security(refresh_security),
+):
+    token_subject = credentials.subject
+    user_id = token_subject.get('id')
+
+    user = (
+        session.exec(select(User).where(User.id == user_id)).first()
+        if user_id
+        else None
+    )
+
+    if (
+        user is None
+        or token_subject.get('email') != user.email
+        or token_subject.get('credential_updates') != user.credential_updates
+    ):
+        _clear_refresh_cookie(response)
+        response.status_code = status.HTTP_401_UNAUTHORIZED
+        return Message(msg='Сессия устарела. Войдите заново.')
+
+    subject = {
+        'id': str(user.id),
+        'email': user.email,
+        'credential_updates': user.credential_updates,
+    }
+    access_token = access_security.create_access_token(subject=subject)
+    refresh_token = refresh_security.create_refresh_token(
+        subject=subject,
+        expires_delta=timedelta(days=2),
+    )
     response.set_cookie(
         key='refresh_token_cookie',
         value=refresh_token,
@@ -415,13 +457,7 @@ async def refresh_token(response: Response, credentials: JwtAuthorizationCredent
 async def logout(request: Request, response: Response):
     # Без refresh-cookie запрос считается CSRF-попыткой и ничего не удаляет.
     if request.cookies.get('refresh_token_cookie'):
-        response.delete_cookie(
-            'refresh_token_cookie',
-            path='/',
-            secure=COOKIE_SECURE,
-            httponly=True,
-            samesite='lax'
-        )
+        _clear_refresh_cookie(response)
     return Message(msg='Выход выполнен')
 
 
@@ -571,7 +607,11 @@ async def accept_invite(
 
     response.set_cookie(
         key='refresh_token_cookie',
-        value=refresh_token
+        value=refresh_token,
+        httponly=True,
+        samesite='lax',
+        secure=COOKIE_SECURE,
+        path='/'
     )
     return TokenData(
         access_token=access_token
