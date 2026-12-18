@@ -14,6 +14,7 @@ import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
 import SearchOffOutlined from '@mui/icons-material/SearchOffOutlined';
 import { Button, Typography } from '@mui/material';
 
+import { EventDetailsDrawer } from './components/EventDetailsDrawer';
 import { EVENT_COLUMNS } from './utils/eventColumns';
 import {
   DEFAULT_EVENT_LOG_FILTERS,
@@ -29,6 +30,7 @@ export function EventsContent() {
   );
   const [selection, setSelection] =
     useState<TableSelection>(createEmptySelection);
+  const [selectedEvent, setSelectedEvent] = useState<AdminEvent | null>(null);
 
   const { events, total, isPending, isFetching, isError, refetch } =
     useEventsPageData(filters);
@@ -66,43 +68,51 @@ export function EventsContent() {
   );
 
   return (
-    <PageLayout
-      title='Журнал событий'
-      isLoading={isPending}
-      isError={isError && events.length === 0}
-      errorTitle='Не удалось загрузить журнал событий'
-      errorDescription='Проверьте соединение и попробуйте снова.'
-      onRetry={() => void refetch()}
-      isRetrying={isFetching}
-      isEmpty={isPageEmpty}
-      emptyState={emptyState}
-      filters={
-        <FilterBar
-          defs={EVENT_LOG_FILTER_DEFS}
-          value={filters}
-          defaults={DEFAULT_EVENT_LOG_FILTERS}
-          onChange={setFilters}
-        />
-      }
-    >
-      <DataTable<AdminEvent>
-        toolbarStart={
-          <Typography
-            variant='subtitle1'
-            sx={{ fontWeight: 600, fontSize: 18 }}
-          >
-            {countLabel}
-          </Typography>
+    <>
+      <PageLayout
+        title='Журнал событий'
+        isLoading={isPending}
+        isError={isError && events.length === 0}
+        errorTitle='Не удалось загрузить журнал событий'
+        errorDescription='Проверьте соединение и попробуйте снова.'
+        onRetry={() => void refetch()}
+        isRetrying={isFetching}
+        isEmpty={isPageEmpty}
+        emptyState={emptyState}
+        filters={
+          <FilterBar
+            defs={EVENT_LOG_FILTER_DEFS}
+            value={filters}
+            defaults={DEFAULT_EVENT_LOG_FILTERS}
+            onChange={setFilters}
+          />
         }
-        columns={EVENT_COLUMNS}
-        rows={rows}
-        getRowId={(event) => event.id}
-        totalMatchingCount={rows.length}
-        showViewSwitcher={false}
-        selection={selection}
-        onSelectionChange={setSelection}
-        empty={emptyState}
+      >
+        <DataTable<AdminEvent>
+          toolbarStart={
+            <Typography
+              variant='subtitle1'
+              sx={{ fontWeight: 600, fontSize: 18 }}
+            >
+              {countLabel}
+            </Typography>
+          }
+          columns={EVENT_COLUMNS}
+          rows={rows}
+          getRowId={(event) => event.id}
+          totalMatchingCount={rows.length}
+          showViewSwitcher={false}
+          selection={selection}
+          onSelectionChange={setSelection}
+          onRowClick={setSelectedEvent}
+          empty={emptyState}
+        />
+      </PageLayout>
+
+      <EventDetailsDrawer
+        event={selectedEvent}
+        onClose={() => setSelectedEvent(null)}
       />
-    </PageLayout>
+    </>
   );
 }
