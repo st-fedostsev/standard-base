@@ -377,6 +377,7 @@ async def get_event_logs(
                 role=event_user.role,
                 email_verified=event_user.email_verified,
                 avatar=base64.b64encode(event_user.avatar).decode() if event_user.avatar is not None else None,
+                created_at=event_user.created_at,
             ),
             name=event.name,
             status=event.status,
