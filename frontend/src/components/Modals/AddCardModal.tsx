@@ -456,6 +456,20 @@ export function AddCardModal({
                 Карточка {activeIndex + 1} из {drafts.length}
               </Typography>
 
+              <Tooltip placement='bottom' arrow title='Удалить карточку'>
+                <span>
+                  <IconButton
+                    size='small'
+                    onClick={requestDelete}
+                    disabled={isSubmitting}
+                    aria-label='Удалить карточку'
+                    sx={{ ml: -1, color: 'text.secondary' }}
+                  >
+                    <DeleteOutlined fontSize='small' />
+                  </IconButton>
+                </span>
+              </Tooltip>
+
               {activeDraft.status === 'failed' && (
                 <Chip size='small' color='error' label='Не отправлена' />
               )}
@@ -474,20 +488,11 @@ export function AddCardModal({
         }
         actions={
           <>
-            <IconButton
-              size='small'
-              onClick={requestDelete}
-              disabled={isSubmitting}
-              aria-label='Удалить карточку'
-              sx={{ mr: 'auto' }}
-            >
-              <DeleteOutlined fontSize='small' />
-            </IconButton>
-
             <Button
-              variant='text'
+              variant='outlined'
               onClick={requestClose}
               disabled={isSubmitting}
+              sx={{ mr: 'auto' }}
             >
               Отмена
             </Button>

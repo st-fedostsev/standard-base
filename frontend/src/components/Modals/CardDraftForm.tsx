@@ -4,6 +4,8 @@ import { AppForm } from '@/components/AppForm';
 import { FieldRow } from '@/components/FieldRow';
 import { FileUpload } from '@/components/FileUpload';
 import { Input } from '@/components/Input';
+import { FormSection } from '@/components/Modals/FormSection';
+import { SwitchField } from '@/components/Modals/SwitchField';
 import {
   EVENT_MAX_LENGTH,
   MAX_EVENTS,
@@ -16,8 +18,6 @@ import {
   type FormErrors,
   type FormValues,
 } from '@/components/Modals/cardDraft';
-import { FormSection } from '@/components/Modals/FormSection';
-import { SwitchField } from '@/components/Modals/SwitchField';
 import { NonModalSelect } from '@/components/NonModalSelect';
 import { TruncatedText } from '@/components/TruncatedText';
 import type { CardCategory } from '@/utils/types/cards';
@@ -159,7 +159,6 @@ export function CardDraftForm({
             value={values.title}
             onChange={(title) => updateField('title', title)}
             errorText={errors.title}
-            helperText='Название карточки в таблице.'
             required
             autoFocus
             multiline
@@ -233,7 +232,6 @@ export function CardDraftForm({
               updateField('personalFlow', personalFlow)
             }
             errorText={errors.personalFlow}
-            helperText='Показатель личного потока.'
             required
             multiline
             minRows={1}
@@ -369,6 +367,15 @@ export function CardDraftForm({
       <FormSection
         title='Мероприятия'
         description='Опишите, что сделали или планируете. Новое поле появится автоматически.'
+        action={
+          <Typography
+            variant='caption'
+            color='text.secondary'
+            sx={{ whiteSpace: 'nowrap', lineHeight: '22px' }}
+          >
+            Заполнено {filledEventsCount} из {MAX_EVENTS}
+          </Typography>
+        }
       >
         <Stack spacing={1.5}>
           {values.events.map((event, index) => (
@@ -389,14 +396,6 @@ export function CardDraftForm({
               disabled={disabled}
             />
           ))}
-
-          <Typography
-            variant='caption'
-            color='text.secondary'
-            sx={{ textAlign: 'right' }}
-          >
-            Заполнено {filledEventsCount} из {MAX_EVENTS}
-          </Typography>
         </Stack>
       </FormSection>
 

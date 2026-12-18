@@ -5,6 +5,8 @@ import { Box, Stack, Typography } from '@mui/material';
 type FormSectionProps = {
   title: string;
   description?: string;
+  /** Дополнительный элемент справа от заголовка, например счётчик. */
+  action?: ReactNode;
   children: ReactNode;
 };
 
@@ -12,6 +14,7 @@ type FormSectionProps = {
 export function FormSection({
   title,
   description,
+  action,
   children,
 }: FormSectionProps) {
   return (
@@ -26,20 +29,35 @@ export function FormSection({
         },
       }}
     >
-      <Box>
-        <Typography component='h3' variant='subtitle2' sx={{ fontWeight: 600 }}>
-          {title}
-        </Typography>
-
-        {description && (
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: 2,
+        }}
+      >
+        <Box>
           <Typography
-            variant='caption'
-            color='text.secondary'
-            sx={{ display: 'block', mt: 0.25 }}
+            component='h3'
+            variant='subtitle2'
+            sx={{ fontWeight: 600, lineHeight: '22px' }}
           >
-            {description}
+            {title}
           </Typography>
-        )}
+
+          {description && (
+            <Typography
+              variant='caption'
+              color='text.secondary'
+              sx={{ display: 'block', mt: 0.25 }}
+            >
+              {description}
+            </Typography>
+          )}
+        </Box>
+
+        {action}
       </Box>
 
       {children}
