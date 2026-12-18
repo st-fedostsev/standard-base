@@ -1,4 +1,9 @@
 import type {
+  AdminEvent,
+  AdminEventsPage,
+  AdminEventsRequest,
+} from '@/utils/types/events';
+import type {
   AdminDeleteUsersRequest,
   AdminInvite,
   AdminInvitesPage,
@@ -25,6 +30,15 @@ type AdminUsersResponse = {
 type AdminInvitesResponse = {
   count: number;
   result: AdminInvite[];
+};
+
+type AdminEventResponse = Omit<AdminEvent, 'user'> & {
+  user: AdminUserResponse;
+};
+
+type AdminEventsResponse = {
+  count: number;
+  result: AdminEventResponse[];
 };
 
 function normalizeAdminUser(data: AdminUserResponse): AdminUser {
@@ -107,6 +121,26 @@ export class AdminApi {
   /** Отозвать приглашение по email. */
   revokeInvite = async (email: string): Promise<void> => {
     await this.http.post('/admin/revoke_invite', { email });
+  };
+
+  /** Страница журнала событий. */
+  getEventsPage = async (
+    payload: AdminEventsRequest,
+    signal?: AbortSignal
+  ): Promise<AdminEventsPage> => {
+    const { data } = await this.http.post<AdminEventsResponse>(
+      '/admin/get_event_logs',
+      payload,
+      { signal }
+    );
+
+    return {
+      count: data.count,
+      events: data.result.map((event) => ({
+        ...event,
+        user: normalizeAdminUser(event.user),
+      })),
+    };
   };
 
   /** Обновить статус карточки при согласовании. */
