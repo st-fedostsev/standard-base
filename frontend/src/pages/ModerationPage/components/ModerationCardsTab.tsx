@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
-import { DataTable } from '@/components/DataTable';
 import { CardTile } from '@/components/CardTile';
+import { DataTable } from '@/components/DataTable';
 import {
   createEmptySelection,
   isRowSelected,
@@ -18,7 +18,7 @@ import type { CardRow, CardStatus } from '@/utils/types/cards';
 import type { ModerationAction } from '@/utils/types/moderation';
 import CancelOutlined from '@mui/icons-material/CancelOutlined';
 import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined';
-import TaskAltOutlined from '@mui/icons-material/TaskAltOutlined';
+import SearchOffOutlined from '@mui/icons-material/SearchOffOutlined';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import { Button, Stack, Typography } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -273,7 +273,7 @@ export function ModerationCardsTab() {
         ]}
         empty={
           <EmptyState
-            icon={TaskAltOutlined}
+            icon={SearchOffOutlined}
             title={hasFilters ? 'Ничего не найдено' : 'Карточек нет'}
             description={
               hasFilters
