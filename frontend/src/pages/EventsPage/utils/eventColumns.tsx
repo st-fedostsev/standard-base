@@ -6,6 +6,7 @@ import {
   type AdminEvent,
   type LogStatus,
 } from '@/utils/types/events';
+import ChevronRightOutlined from '@mui/icons-material/ChevronRightOutlined';
 import { Avatar, Chip, Stack, Typography } from '@mui/material';
 
 import {
@@ -103,6 +104,27 @@ export const EVENT_COLUMNS: Column<AdminEvent>[] = [
       <Typography variant='body2'>
         {formatEventDateTime(event.createdAt)}
       </Typography>
+    ),
+  },
+  {
+    key: 'open',
+    title: '',
+    width: 56,
+    render: () => (
+      <ChevronRightOutlined
+        aria-hidden='true'
+        sx={{
+          display: 'block',
+          ml: 'auto',
+          color: 'text.secondary',
+          opacity: 0,
+          transition: 'opacity 120ms ease',
+          '.MuiTableRow-root:hover &, .MuiTableRow-root:focus-within &': {
+            opacity: 1,
+          },
+          '@media (hover: none)': { opacity: 1 },
+        }}
+      />
     ),
   },
 ];
