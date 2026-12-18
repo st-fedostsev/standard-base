@@ -19,7 +19,7 @@ const SHORT_MONTHS = [
 ];
 
 export function getEventUserName(user: AdminUser): string {
-  return [user.firstName, user.lastName, user.patronymic]
+  return [user.lastName, user.firstName, user.patronymic]
     .filter(Boolean)
     .join(' ');
 }
