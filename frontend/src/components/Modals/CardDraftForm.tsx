@@ -13,7 +13,6 @@ import {
   SHORT_TEXT_MAX_LENGTH,
   TITLE_MAX_LENGTH,
   hasMetricContent,
-  parseMetricNumber,
   sanitizeDecimal,
   type FormErrors,
   type FormValues,
@@ -86,19 +85,10 @@ export function CardDraftForm({
           return metric;
         }
 
-        const next = {
+        return {
           ...metric,
           [key]: sanitizeDecimal(value),
         };
-
-        if (
-          parseMetricNumber(next.before) === null ||
-          parseMetricNumber(next.after) === null
-        ) {
-          next.enabled = false;
-        }
-
-        return next;
       }),
     });
   };
@@ -307,8 +297,8 @@ export function CardDraftForm({
                     display: 'grid',
                     gridTemplateColumns: {
                       xs: '1fr',
-                      sm: '1fr 1fr',
-                      md: 'minmax(0, 1fr) minmax(0, 1fr) auto',
+                      sm: 'minmax(0, 140px) minmax(0, 140px) minmax(0, 1fr)',
+                      md: 'minmax(0, 160px) minmax(0, 160px) minmax(0, 1fr)',
                     },
                     alignItems: 'start',
                     gap: 1.5,
@@ -338,25 +328,21 @@ export function CardDraftForm({
                     disabled={disabled}
                   />
 
-                  {parseMetricNumber(metric.before) !== null &&
-                    parseMetricNumber(metric.after) !== null && (
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          minHeight: 40,
-                        }}
-                      >
-                        <SwitchField
-                          label='Положительный результат'
-                          checked={metric.enabled}
-                          onChange={(enabled) =>
-                            updateMetricSwitch(index, enabled)
-                          }
-                          disabled={disabled}
-                        />
-                      </Box>
-                    )}
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'flex-end',
+                      minHeight: 40,
+                    }}
+                  >
+                    <SwitchField
+                      label='Положительный результат'
+                      checked={metric.enabled}
+                      onChange={(enabled) => updateMetricSwitch(index, enabled)}
+                      disabled={disabled}
+                    />
+                  </Box>
                 </Box>
               </Stack>
             </Box>
