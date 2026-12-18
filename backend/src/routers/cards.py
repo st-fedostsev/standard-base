@@ -102,7 +102,14 @@ async def create(
         user.id,
         LogName.card_created,
         LogStatus.successful,
-        LogCategory.cards
+        LogCategory.cards,
+        correlation_id=card.id,
+        entity_type='card',
+        entity_id=card.id,
+        payload={
+            'title': card.title,
+            'category_id': str(card.category_id),
+        },
     )
 
     return Message(msg='Данные сохранены')

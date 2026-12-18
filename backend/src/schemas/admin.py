@@ -67,6 +67,10 @@ class GetEventLogsData(BaseModel):
     status: Optional[LogStatus]
     category: Optional[LogCategory]
     query: Optional[str] = None
+    event_id: Optional[uuid.UUID] = None
+    correlation_id: Optional[uuid.UUID] = None
+    entity_type: Optional[str] = None
+    entity_id: Optional[uuid.UUID] = None
     limit: int
     offset: int
 
@@ -80,6 +84,11 @@ class GetEventLogsResult(BaseModel):
     status: LogStatus
     category: LogCategory
     created_at: datetime.datetime
+    correlation_id: Optional[uuid.UUID] = None
+    parent_event_id: Optional[uuid.UUID] = None
+    entity_type: Optional[str] = None
+    entity_id: Optional[uuid.UUID] = None
+    payload: Optional[dict] = None
 
 class GetEventLogsResultWithCount(BaseModel):
     count: int
