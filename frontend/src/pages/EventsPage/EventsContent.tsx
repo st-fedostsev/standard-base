@@ -178,6 +178,7 @@ export function EventsContent() {
       <EventDetailsDrawer
         event={selectedEvent}
         onClose={() => setSelectedEvent(null)}
+        onSelectEvent={setSelectedEvent}
       />
     </>
   );

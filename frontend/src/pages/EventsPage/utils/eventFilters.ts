@@ -37,7 +37,7 @@ export const EVENT_LOG_FILTER_DEFS: FilterDef[] = [
   {
     type: 'search',
     key: 'search',
-    placeholder: 'Поиск по логину или email',
+    placeholder: 'Поиск по логину, email или ID события',
   },
   {
     type: 'select',

@@ -55,6 +55,7 @@ export function downloadEventsCsv(events: AdminEvent[]): void {
     'Email',
     'Роль',
     'UserID',
+    'ID события',
   ];
 
   const rows = events.map((event) => [
@@ -65,6 +66,7 @@ export function downloadEventsCsv(events: AdminEvent[]): void {
     getEventUserName(event.user),
     event.user.email,
     ROLE_LABELS[event.user.role],
+    event.user.id,
     event.id,
   ]);
 
