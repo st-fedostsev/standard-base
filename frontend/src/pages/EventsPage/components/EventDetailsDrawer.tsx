@@ -200,7 +200,11 @@ export function EventDetailsDrawer({
               </DetailRow>
               {extraRows.map((row) => (
                 <DetailRow key={row.id} label={row.label}>
-                  {row.value}
+                  {row.copyable ? (
+                    <CopyableValue value={row.value} />
+                  ) : (
+                    row.value
+                  )}
                 </DetailRow>
               ))}
             </Stack>

@@ -6,6 +6,7 @@ export type EventDetailItem = {
   id: string;
   label: string;
   value: string;
+  copyable?: boolean;
 };
 
 /**
@@ -43,6 +44,7 @@ function getInviteRows(event: AdminEvent): EventDetailItem[] {
       id: 'inviteEmail',
       label: 'Email приглашённого',
       value: email,
+      copyable: true,
     });
   }
 
@@ -51,7 +53,12 @@ function getInviteRows(event: AdminEvent): EventDetailItem[] {
   }
 
   if (inviteId) {
-    rows.push({ id: 'inviteId', label: 'ID приглашения', value: inviteId });
+    rows.push({
+      id: 'inviteId',
+      label: 'ID приглашения',
+      value: inviteId,
+      copyable: true,
+    });
   }
 
   return rows;
@@ -68,7 +75,14 @@ export const EVENT_REGISTRY: Record<LogName, EventDescriptor> = {
     getDetailsSummary: () => 'Карточка создана',
     getDetailsExtraRows: (event) =>
       event.entityId
-        ? [{ id: 'cardId', label: 'ID карточки', value: event.entityId }]
+        ? [
+            {
+              id: 'cardId',
+              label: 'ID карточки',
+              value: event.entityId,
+              copyable: true,
+            },
+          ]
         : [],
   },
   invite_created: {
