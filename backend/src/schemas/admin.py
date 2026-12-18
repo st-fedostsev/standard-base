@@ -66,6 +66,7 @@ class GetEventLogsData(BaseModel):
     name: Optional[LogName]
     status: Optional[LogStatus]
     category: Optional[LogCategory]
+    query: Optional[str] = None
     limit: int
     offset: int
 

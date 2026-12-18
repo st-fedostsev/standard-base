@@ -351,7 +351,16 @@ async def get_event_logs(
     if get_event_logs_data.status is not None:
         q = q.where(LogEvent.status == get_event_logs_data.status)
     if get_event_logs_data.category is not None:
-        q = q.where(LogEvent.category_id == get_event_logs_data.category)
+        q = q.where(LogEvent.category == get_event_logs_data.category)
+    if get_event_logs_data.query is not None and get_event_logs_data.query.strip():
+        search = get_event_logs_data.query.strip()
+        user_ids = select(User.id).where(or_(
+            User.email.ilike(f'%{search}%'),
+            User.first_name.ilike(f'%{search}%'),
+            User.last_name.ilike(f'%{search}%'),
+            User.patronymic.ilike(f'%{search}%'),
+        ))
+        q = q.where(column('user_id').in_(user_ids))
 
     count = session.exec(
         select(func.count()).select_from(q.subquery())
