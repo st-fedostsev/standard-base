@@ -16,6 +16,7 @@ const SRC_DIRS = {
   components: "переиспользуемые компоненты",
   pages: "страницы, по одной на маршрут",
   utils: "API, хуки и типы",
+  Test: "автоматизированные тесты Playwright",
 };
 
 const REQUIRED_DIRS = [
