@@ -2,17 +2,18 @@ import { toIsoDateTime } from '@/utils/date';
 import type { DateRangeValue, FilterDef } from '@/utils/types/filters';
 import {
   LOG_CATEGORY_LABELS,
-  LOG_NAME_LABELS,
   LOG_STATUS_LABELS,
-  type AdminEvent,
   type AdminEventsRequest,
   type LogCategory,
   type LogName,
   type LogStatus,
 } from '@/utils/types/events';
 
+import { getFilterableEvents } from './eventRegistry';
+
 export type EventLogFilters = {
   created: DateRangeValue;
+  search: string;
   name: LogName | 'all';
   status: LogStatus | 'all';
   category: LogCategory | 'all';
@@ -20,6 +21,7 @@ export type EventLogFilters = {
 
 export const DEFAULT_EVENT_LOG_FILTERS: EventLogFilters = {
   created: { from: '', to: '' },
+  search: '',
   name: 'all',
   status: 'all',
   category: 'all',
@@ -33,13 +35,18 @@ export const EVENT_LOG_FILTER_DEFS: FilterDef[] = [
     toLabel: 'По',
   },
   {
+    type: 'search',
+    key: 'search',
+    placeholder: 'Поиск по логину или email',
+  },
+  {
     type: 'select',
     key: 'name',
     label: 'Событие',
     allLabel: 'Все события',
-    options: Object.entries(LOG_NAME_LABELS).map(([value, label]) => ({
-      value,
-      label,
+    options: getFilterableEvents().map(({ name, descriptor }) => ({
+      value: name,
+      label: descriptor.title,
     })),
     width: 220,
   },
@@ -77,21 +84,9 @@ export function createEventsRequest(
     created_to: toIsoDateTime(filters.created.to, true),
     name: filters.name === 'all' ? null : filters.name,
     status: filters.status === 'all' ? null : filters.status,
-    // Backend фильтрует по несуществующему LogEvent.category_id, поэтому
-    // категорию применяем на клиенте после загрузки событий.
-    category: null,
+    category: filters.category === 'all' ? null : filters.category,
+    query: filters.search.trim() || null,
     limit,
     offset,
   };
-}
-
-export function filterEvents(
-  events: AdminEvent[],
-  filters: EventLogFilters
-): AdminEvent[] {
-  if (filters.category === 'all') {
-    return events;
-  }
-
-  return events.filter((event) => event.category === filters.category);
 }

@@ -1,11 +1,7 @@
 import type { AdminUser } from './moderation';
 
-/** Названия событий журнала и подписи для интерфейса. */
-export const LOG_NAME_LABELS = {
-  card_created: 'Создание карточки',
-} as const;
-
-export type LogName = keyof typeof LOG_NAME_LABELS;
+/** Названия событий журнала, приходящие с backend. */
+export type LogName = 'card_created';
 
 /** Статусы событий журнала и подписи для интерфейса. */
 export const LOG_STATUS_LABELS = {
@@ -40,6 +36,7 @@ export type AdminEventsRequest = {
   name: LogName | null;
   status: LogStatus | null;
   category: LogCategory | null;
+  query: string | null;
   limit: number;
   offset: number;
 };

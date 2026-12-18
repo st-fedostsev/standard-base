@@ -1,11 +1,6 @@
 import type { ReactNode } from 'react';
 
-import {
-  LOG_CATEGORY_LABELS,
-  LOG_NAME_LABELS,
-  LOG_STATUS_LABELS,
-  type AdminEvent,
-} from '@/utils/types/events';
+import { LOG_CATEGORY_LABELS, type AdminEvent } from '@/utils/types/events';
 import { ROLE_LABELS } from '@/utils/types/roles';
 import CloseOutlined from '@mui/icons-material/CloseOutlined';
 import {
@@ -22,6 +17,12 @@ import {
   formatEventDetailedDateTime,
   getEventUserName,
 } from '../utils/eventUtils';
+import {
+  getEventDetailsExtraRows,
+  getEventDetailsSummary,
+  getEventTitle,
+} from '../utils/eventRegistry';
+import { EventStatusChip } from './EventStatusChip';
 
 type DetailRowProps = {
   label: string;
@@ -66,6 +67,9 @@ export function EventDetailsDrawer({
   event,
   onClose,
 }: EventDetailsDrawerProps) {
+  const summary = event ? getEventDetailsSummary(event) : '';
+  const extraRows = event ? getEventDetailsExtraRows(event) : [];
+
   return (
     <Drawer
       anchor='right'
@@ -104,7 +108,7 @@ export function EventDetailsDrawer({
               variant='h5'
               sx={{ fontWeight: 700, lineHeight: 1.25 }}
             >
-              {LOG_NAME_LABELS[event.name]}
+              {getEventTitle(event)}
             </Typography>
 
             <IconButton
@@ -129,11 +133,17 @@ export function EventDetailsDrawer({
                 {formatEventDetailedDateTime(event.createdAt)}
               </DetailRow>
               <DetailRow label='Статус'>
-                {LOG_STATUS_LABELS[event.status]}
+                <EventStatusChip status={event.status} />
               </DetailRow>
+              {summary && <DetailRow label='Детали'>{summary}</DetailRow>}
               <DetailRow label='Категория'>
                 {LOG_CATEGORY_LABELS[event.category]}
               </DetailRow>
+              {extraRows.map((row) => (
+                <DetailRow key={row.id} label={row.label}>
+                  {row.value}
+                </DetailRow>
+              ))}
             </Stack>
 
             <Divider sx={{ my: 3 }} />

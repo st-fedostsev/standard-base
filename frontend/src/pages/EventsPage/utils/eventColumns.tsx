@@ -1,28 +1,19 @@
 import { CellLines, SORT_LABELS, type Column } from '@/components/DataTable';
 import {
   LOG_CATEGORY_LABELS,
-  LOG_NAME_LABELS,
   LOG_STATUS_LABELS,
   type AdminEvent,
-  type LogStatus,
 } from '@/utils/types/events';
 import ChevronRightOutlined from '@mui/icons-material/ChevronRightOutlined';
 import { Avatar, Chip, Stack, Typography } from '@mui/material';
 
+import { EventStatusChip } from '../components/EventStatusChip';
 import {
   formatEventDateTime,
   getEventUserInitials,
   getEventUserName,
 } from './eventUtils';
-
-const STATUS_CHIP_STYLES: Record<
-  LogStatus,
-  { bgcolor: string; color: string }
-> = {
-  unknown: { bgcolor: '#E9ECEF', color: '#424242' },
-  successful: { bgcolor: '#DDF0DC', color: '#1E5B2A' },
-  failed: { bgcolor: '#F8D7DA', color: '#7A1F26' },
-};
+import { getEventDetailsSummary, getEventTitle } from './eventRegistry';
 
 export const EVENT_COLUMNS: Column<AdminEvent>[] = [
   {
@@ -59,10 +50,13 @@ export const EVENT_COLUMNS: Column<AdminEvent>[] = [
     key: 'event',
     title: 'Событие',
     width: 240,
-    sortValue: (event) => LOG_NAME_LABELS[event.name],
+    sortValue: getEventTitle,
     sortLabels: SORT_LABELS.text,
     render: (event) => (
-      <Typography variant='body2'>{LOG_NAME_LABELS[event.name]}</Typography>
+      <CellLines
+        primary={getEventTitle(event)}
+        secondary={getEventDetailsSummary(event) || undefined}
+      />
     ),
   },
   {
@@ -85,14 +79,7 @@ export const EVENT_COLUMNS: Column<AdminEvent>[] = [
     width: 160,
     sortValue: (event) => LOG_STATUS_LABELS[event.status],
     sortLabels: SORT_LABELS.text,
-    render: (event) => (
-      <Chip
-        size='small'
-        variant='filled'
-        label={LOG_STATUS_LABELS[event.status]}
-        sx={STATUS_CHIP_STYLES[event.status]}
-      />
-    ),
+    render: (event) => <EventStatusChip status={event.status} />,
   },
   {
     key: 'created',
