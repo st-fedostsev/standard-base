@@ -1,5 +1,4 @@
 import {
-  Navigate,
   Outlet,
   Route,
   createBrowserRouter,
@@ -10,6 +9,7 @@ import { AcceptInvitePage } from '@/pages/AuthPage/AcceptInvitePage';
 import { LoginPage } from '@/pages/AuthPage/LoginPage';
 import { RegisterPage } from '@/pages/AuthPage/RegisterPage';
 import { GlobalRouterErrorPage } from '@/pages/ErrorPage/GlobalRouterErrorPage';
+import { HomePage } from '@/pages/HomePage/HomePage';
 import { ModerationPage } from '@/pages/ModerationPage/ModerationPage';
 import { ProfilePage } from '@/pages/ProfilePage/ProfilePage';
 import { UsersPage } from '@/pages/UsersPage/UsersPage';
@@ -20,8 +20,6 @@ import { ContentLayout } from './ContentLayout';
 export const router = createBrowserRouter(
   createRoutesFromElements(
     <Route element={<Outlet />} errorElement={<GlobalRouterErrorPage />}>
-      <Route element={<Navigate to='/base' replace />} />
-
       {/* Публичные маршруты */}
       <Route path='/login' element={<LoginPage />} />
       <Route path='/register' element={<RegisterPage />} />
@@ -29,6 +27,7 @@ export const router = createBrowserRouter(
 
       {/* Маршруты приложения */}
       <Route element={<ContentLayout />}>
+        <Route index element={<HomePage />} />
         <Route path='base' element={<CardsPage />} />
         <Route path='moderation' element={<ModerationPage />} />
         <Route path='users' element={<UsersPage />} />
