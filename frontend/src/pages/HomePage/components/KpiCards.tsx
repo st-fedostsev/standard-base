@@ -4,6 +4,7 @@ import {
   formatNumber,
   formatPercent,
 } from '@/pages/HomePage/utils/analyticsFormat';
+import { NUMERIC_FONT_FAMILY } from '@/pages/HomePage/utils/typography';
 import type { AnalyticsMetrics } from '@/utils/types/analytics';
 import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
@@ -122,7 +123,8 @@ export function KpiCards({
               component='p'
               sx={{
                 mt: 0.5,
-                fontFamily: 'Raleway, sans-serif',
+                fontFamily: NUMERIC_FONT_FAMILY,
+                fontVariantNumeric: 'tabular-nums',
                 fontSize: { xs: 24, sm: 28 },
                 fontWeight: 600,
                 lineHeight: 1.15,

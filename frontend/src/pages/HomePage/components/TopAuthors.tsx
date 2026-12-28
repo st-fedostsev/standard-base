@@ -1,4 +1,5 @@
 import { formatPracticeCount } from '@/pages/HomePage/utils/analyticsFormat';
+import { NUMERIC_FONT_FAMILY } from '@/pages/HomePage/utils/typography';
 import type { AnalyticsAuthor } from '@/utils/types/analytics';
 import { Box, Typography } from '@mui/material';
 
@@ -52,6 +53,8 @@ export function TopAuthors({ authors }: TopAuthorsProps) {
               borderRadius: '50%',
               bgcolor: index === 0 ? 'primary.main' : 'action.hover',
               color: index === 0 ? 'primary.contrastText' : 'text.secondary',
+              fontFamily: NUMERIC_FONT_FAMILY,
+              fontVariantNumeric: 'tabular-nums',
               fontSize: 13,
               fontWeight: 600,
             }}

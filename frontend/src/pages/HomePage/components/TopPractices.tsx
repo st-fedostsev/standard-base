@@ -2,6 +2,7 @@ import {
   formatNumber,
   formatPercent,
 } from '@/pages/HomePage/utils/analyticsFormat';
+import { NUMERIC_FONT_FAMILY } from '@/pages/HomePage/utils/typography';
 import type { AnalyticsTopCard } from '@/utils/types/analytics';
 import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
 import { Box, ButtonBase, Typography } from '@mui/material';
@@ -77,6 +78,8 @@ export function TopPractices({ cards, onOpen }: TopPracticesProps) {
                   borderRadius: 1,
                   bgcolor: '#DDF0DC',
                   color: '#1E5B2A',
+                  fontFamily: NUMERIC_FONT_FAMILY,
+                  fontVariantNumeric: 'tabular-nums',
                   fontSize: 13,
                   fontWeight: 600,
                   lineHeight: 1.4,
@@ -115,6 +118,8 @@ export function TopPractices({ cards, onOpen }: TopPracticesProps) {
                   alignItems: 'center',
                   gap: 0.5,
                   color: 'text.secondary',
+                  fontFamily: NUMERIC_FONT_FAMILY,
+                  fontVariantNumeric: 'tabular-nums',
                   whiteSpace: 'nowrap',
                 }}
               >

@@ -2,6 +2,7 @@ import {
   buildMonthSeries,
   formatPracticeCount,
 } from '@/pages/HomePage/utils/analyticsFormat';
+import { NUMERIC_FONT_FAMILY } from '@/pages/HomePage/utils/typography';
 import type { AnalyticsMonth } from '@/utils/types/analytics';
 import { Box, Tooltip, Typography } from '@mui/material';
 
@@ -65,7 +66,9 @@ export function MonthChart({ months }: MonthChartProps) {
                 sx={{
                   height: 18,
                   lineHeight: '18px',
-                  fontWeight: 600,
+                  fontFamily: NUMERIC_FONT_FAMILY,
+                  fontVariantNumeric: 'tabular-nums',
+                  fontWeight: 500,
                   color: 'text.secondary',
                   whiteSpace: 'nowrap',
                 }}

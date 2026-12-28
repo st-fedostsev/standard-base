@@ -1,4 +1,5 @@
 import { formatNumber } from '@/pages/HomePage/utils/analyticsFormat';
+import { NUMERIC_FONT_FAMILY } from '@/pages/HomePage/utils/typography';
 import { Box, ButtonBase, Tooltip, Typography } from '@mui/material';
 
 type BarListItem = {
@@ -49,7 +50,15 @@ export function BarList({
             </Typography>
           </Tooltip>
 
-          <Typography variant='body2' sx={{ flexShrink: 0, fontWeight: 600 }}>
+          <Typography
+            variant='body2'
+            sx={{
+              flexShrink: 0,
+              fontFamily: NUMERIC_FONT_FAMILY,
+              fontVariantNumeric: 'tabular-nums',
+              fontWeight: 500,
+            }}
+          >
             {formatNumber(item.value)}
           </Typography>
         </Box>
