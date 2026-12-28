@@ -84,8 +84,7 @@ export function KpiCards({
           elevation={0}
           sx={{
             display: 'flex',
-            alignItems: 'flex-start',
-            gap: 1.5,
+            flexDirection: 'column',
             minWidth: 0,
             p: { xs: 2, sm: 2.5 },
             borderRadius: 2,
@@ -95,53 +94,72 @@ export function KpiCards({
           }}
         >
           <Box
-            aria-hidden='true'
             sx={{
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-              width: 40,
-              height: 40,
-              borderRadius: 1.5,
-              bgcolor: 'action.selected',
-              color: 'primary.main',
+              alignItems: 'flex-start',
+              justifyContent: 'space-between',
+              gap: 1.5,
+              minWidth: 0,
             }}
           >
-            <Icon fontSize='small' />
-          </Box>
-
-          <Box sx={{ minWidth: 0 }}>
             <Typography
               variant='body2'
-              sx={{ color: 'text.secondary', lineHeight: 1.3 }}
+              sx={{
+                minWidth: 0,
+                pt: 0.25,
+                color: 'text.secondary',
+                lineHeight: 1.35,
+              }}
             >
               {label}
             </Typography>
 
-            <Typography
-              component='p'
+            <Box
+              aria-hidden='true'
               sx={{
-                mt: 0.5,
-                fontFamily: NUMERIC_FONT_FAMILY,
-                fontVariantNumeric: 'tabular-nums',
-                fontSize: { xs: 24, sm: 28 },
-                fontWeight: 600,
-                lineHeight: 1.15,
-                color: '#111111',
-                overflowWrap: 'anywhere',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+                width: 40,
+                height: 40,
+                borderRadius: 1.5,
+                bgcolor: 'action.selected',
+                color: 'primary.main',
               }}
             >
-              {value}
-            </Typography>
-
-            <Typography
-              variant='caption'
-              sx={{ display: 'block', mt: 0.5, color: 'text.secondary' }}
-            >
-              {hint}
-            </Typography>
+              <Icon fontSize='small' />
+            </Box>
           </Box>
+
+          <Typography
+            component='p'
+            sx={{
+              mt: 1,
+              fontFamily: NUMERIC_FONT_FAMILY,
+              fontVariantNumeric: 'tabular-nums',
+              fontSize: { xs: 28, sm: 32 },
+              fontWeight: 600,
+              lineHeight: 1.1,
+              color: '#111111',
+              overflowWrap: 'anywhere',
+            }}
+          >
+            {value}
+          </Typography>
+
+          <Typography
+            variant='body2'
+            sx={{
+              mt: 1,
+              minHeight: '2.7em',
+              color: 'text.secondary',
+              fontSize: 14,
+              lineHeight: 1.35,
+            }}
+          >
+            {hint}
+          </Typography>
         </Paper>
       ))}
     </Box>
