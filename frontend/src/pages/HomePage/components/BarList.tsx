@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react';
+
 import { formatNumber } from '@/pages/HomePage/utils/analyticsFormat';
 import { NUMERIC_FONT_FAMILY } from '@/pages/HomePage/utils/typography';
 import { Box, ButtonBase, Tooltip, Typography } from '@mui/material';
@@ -13,6 +15,57 @@ type BarListProps = {
   onSelect?: (key: string) => void;
   emptyText?: string;
 };
+
+/** Подпись с многоточием; подсказка появляется, только если текст не поместился. */
+function TruncatedLabel({ text }: { text: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [truncated, setTruncated] = useState(false);
+
+  useEffect(() => {
+    const element = ref.current;
+
+    if (!element) {
+      return;
+    }
+
+    const check = () => {
+      setTruncated(element.scrollWidth > element.clientWidth + 1);
+    };
+
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(element);
+
+    return () => observer.disconnect();
+  }, [text]);
+
+  const label = (
+    <Box
+      component='span'
+      ref={ref}
+      sx={{
+        display: 'block',
+        minWidth: 0,
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+        typography: 'body2',
+      }}
+    >
+      {text}
+    </Box>
+  );
+
+  if (!truncated) {
+    return label;
+  }
+
+  return (
+    <Tooltip title={text} arrow>
+      {label}
+    </Tooltip>
+  );
+}
 
 /** Горизонтальные столбцы: категории, отрасли и другие распределения. */
 export function BarList({
@@ -44,11 +97,7 @@ export function BarList({
             minWidth: 0,
           }}
         >
-          <Tooltip title={item.label} arrow>
-            <Typography variant='body2' noWrap sx={{ minWidth: 0 }}>
-              {item.label}
-            </Typography>
-          </Tooltip>
+          <TruncatedLabel text={item.label} />
 
           <Typography
             variant='body2'
