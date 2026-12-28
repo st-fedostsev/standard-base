@@ -16,51 +16,40 @@ type KpiCardsProps = {
   totalCards: number;
   metrics: AnalyticsMetrics;
   authorsCount: number;
-  categoriesCount: number;
 };
 
 type KpiItem = {
   id: string;
   label: string;
   value: string;
-  hint: string;
   icon: ElementType;
 };
 
 /** Верхние KPI-карточки главной: практики, показатели, эффект и авторы. */
-export function KpiCards({
-  totalCards,
-  metrics,
-  authorsCount,
-  categoriesCount,
-}: KpiCardsProps) {
+export function KpiCards({ totalCards, metrics, authorsCount }: KpiCardsProps) {
   const items: KpiItem[] = [
     {
       id: 'cards',
       label: 'Опубликовано практик',
       value: formatNumber(totalCards),
-      hint: `в ${formatNumber(categoriesCount)} категориях`,
       icon: MenuBookOutlined,
     },
     {
       id: 'results',
       label: 'Показателей улучшено',
       value: `${formatNumber(metrics.improvedResults)} из ${formatNumber(metrics.totalResults)}`,
-      hint: 'с положительным результатом',
       icon: InsightsOutlined,
     },
     {
       id: 'growth',
       label: 'Средний рост показателя',
       value: formatPercent(metrics.averageGrowth),
-      hint: 'по улучшенным показателям',
       icon: TrendingUpOutlined,
     },
     {
       id: 'authors',
       label: 'Авторов',
       value: formatNumber(authorsCount),
-      hint: 'поделились практиками',
       icon: GroupsOutlined,
     },
   ];
@@ -77,7 +66,7 @@ export function KpiCards({
         gap: 2,
       }}
     >
-      {items.map(({ id, label, value, hint, icon: Icon }) => (
+      {items.map(({ id, label, value, icon: Icon }) => (
         <Paper
           key={id}
           component='article'
@@ -135,10 +124,10 @@ export function KpiCards({
           <Typography
             component='p'
             sx={{
-              mt: 1,
+              mt: 1.5,
               fontFamily: NUMERIC_FONT_FAMILY,
               fontVariantNumeric: 'tabular-nums',
-              fontSize: { xs: 28, sm: 32 },
+              fontSize: { xs: 30, sm: 34 },
               fontWeight: 600,
               lineHeight: 1.1,
               color: '#111111',
@@ -146,19 +135,6 @@ export function KpiCards({
             }}
           >
             {value}
-          </Typography>
-
-          <Typography
-            variant='body2'
-            sx={{
-              mt: 1,
-              minHeight: '2.7em',
-              color: 'text.secondary',
-              fontSize: 14,
-              lineHeight: 1.35,
-            }}
-          >
-            {hint}
           </Typography>
         </Paper>
       ))}

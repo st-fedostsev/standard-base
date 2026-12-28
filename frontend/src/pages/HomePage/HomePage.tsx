@@ -113,7 +113,6 @@ export function HomePage() {
             totalCards={data.totalCards}
             metrics={data.metrics}
             authorsCount={data.authors.length}
-            categoriesCount={data.categories.length}
           />
 
           <SectionCard
