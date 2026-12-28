@@ -10,51 +10,31 @@ import { MonthChart } from '@/pages/HomePage/components/MonthChart';
 import { SectionCard } from '@/pages/HomePage/components/SectionCard';
 import { TopAuthors } from '@/pages/HomePage/components/TopAuthors';
 import { TopPractices } from '@/pages/HomePage/components/TopPractices';
-import {
-  getDefaultCustomRange,
-  getHomePeriodRange,
-  isHomePeriod,
-  type HomePeriod,
-} from '@/pages/HomePage/utils/homePeriod';
+import { getDefaultPeriodRange } from '@/pages/HomePage/utils/analyticsFormat';
 import { api } from '@/utils/api';
+import { toIsoDateTime } from '@/utils/date';
 import { useAuth } from '@/utils/hooks/useAuth';
-import { isInvalidRange } from '@/utils/types/filters';
+import { isInvalidRange, type DateRangeValue } from '@/utils/types/filters';
 import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
 import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
-import { Box, Button, MenuItem, TextField } from '@mui/material';
+import { Box, Button } from '@mui/material';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-
-const PERIOD_OPTIONS: { value: HomePeriod; label: string }[] = [
-  { value: 'all', label: 'За всё время' },
-  { value: 'year', label: `Этот год (${new Date().getFullYear()})` },
-  { value: 'last12', label: 'Последние 12 месяцев' },
-  { value: 'custom', label: 'Указать период…' },
-];
 
 /** Главная страница: итоги и эффекты по опубликованным практикам. */
 export function HomePage() {
   const navigate = useNavigate();
   const { isPending: isAuthPending } = useAuth();
-  const [period, setPeriod] = useState<HomePeriod>('all');
-  const [customRange, setCustomRange] = useState(getDefaultCustomRange);
+  const [range, setRange] = useState<DateRangeValue>(getDefaultPeriodRange());
 
-  const range = getHomePeriodRange(period, customRange);
-  const invalidRange = period === 'custom' && isInvalidRange(customRange);
+  const createdFrom = toIsoDateTime(range.from);
+  const createdTo = toIsoDateTime(range.to, true);
+  const invalidRange = isInvalidRange(range);
 
   const analyticsQuery = useQuery({
-    queryKey: [
-      'cards',
-      'analytics',
-      period,
-      range.createdFrom,
-      range.createdTo,
-    ],
+    queryKey: ['cards', 'analytics', range.from, range.to],
     queryFn: ({ signal }) =>
       api.Cards.getAnalytics(
-        {
-          created_from: range.createdFrom,
-          created_to: range.createdTo,
-        },
+        { created_from: createdFrom, created_to: createdTo },
         signal
       ),
     enabled: !isAuthPending && !invalidRange,
@@ -75,56 +55,19 @@ export function HomePage() {
 
   const goToBase = () => navigate('/base');
 
-  const handlePeriodChange = (value: string) => {
-    if (!isHomePeriod(value)) {
-      return;
-    }
-
-    if (
-      value === 'custom' &&
-      customRange.from === '' &&
-      customRange.to === ''
-    ) {
-      setCustomRange(getDefaultCustomRange());
-    }
-
-    setPeriod(value);
-  };
-
   return (
     <PageLayout
       title='Итоги и эффекты'
       subtitle='Что уже дала база стандартов и лучших практик'
-      actions={
-        <TextField
-          select
-          size='small'
-          label='Период'
-          value={period}
-          onChange={(event) => handlePeriodChange(event.target.value)}
-          sx={{
-            minWidth: 230,
-            '& .MuiOutlinedInput-root': { bgcolor: 'background.paper' },
-          }}
-        >
-          {PERIOD_OPTIONS.map((option) => (
-            <MenuItem key={option.value} value={option.value}>
-              {option.label}
-            </MenuItem>
-          ))}
-        </TextField>
-      }
       filters={
-        period === 'custom' ? (
-          <Box sx={{ maxWidth: 440 }}>
-            <DateRangeField
-              value={customRange}
-              onChange={setCustomRange}
-              fromLabel='Начало периода'
-              toLabel='Конец периода'
-            />
-          </Box>
-        ) : undefined
+        <Box sx={{ maxWidth: 440 }}>
+          <DateRangeField
+            value={range}
+            onChange={setRange}
+            fromLabel='Начало периода'
+            toLabel='Конец периода'
+          />
+        </Box>
       }
       isLoading={isLoading}
       isError={isError}
@@ -179,8 +122,8 @@ export function HomePage() {
           >
             <MonthChart
               months={data.months}
-              rangeFrom={range.chartFrom}
-              rangeTo={range.chartTo}
+              rangeFrom={range.from || undefined}
+              rangeTo={range.to || undefined}
             />
           </SectionCard>
 

@@ -1,4 +1,6 @@
+import { toIsoDate } from '@/utils/date';
 import type { AnalyticsMonth } from '@/utils/types/analytics';
+import type { DateRangeValue } from '@/utils/types/filters';
 
 const MONTHS_SHORT = [
   'янв',
@@ -42,9 +44,17 @@ export type MonthPoint = {
   count: number;
 };
 
+/** Период по умолчанию: последние 12 месяцев, включая сегодняшний день. */
+export function getDefaultPeriodRange(): DateRangeValue {
+  const now = new Date();
+  const start = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
+
+  return { from: toIsoDate(start), to: toIsoDate(now) };
+}
+
 /**
- * Строит месяцы для графика: в границах периода (не больше 12 месяцев) или 12
- * месяцев до последнего месяца с данными, заполняя пропуски нулями.
+ * Строит месяцы для графика в границах периода (не больше 12 месяцев), заполняя
+ * пропуски нулями. Без периода — 12 месяцев до последнего месяца с данными.
  */
 export function buildMonthSeries(
   months: AnalyticsMonth[],
@@ -58,32 +68,29 @@ export function buildMonthSeries(
     return [];
   }
 
-  let endYear: number;
-  let endMonth: number;
-  let monthsCount = 12;
+  const endKey = rangeTo
+    ? rangeTo.slice(0, 7)
+    : monthKeys[monthKeys.length - 1];
+  const [endYear, endMonth] = endKey.split('-').map(Number);
 
-  if (rangeFrom && rangeTo) {
-    const [toYear, toMonth] = rangeTo.slice(0, 7).split('-').map(Number);
-    const [fromYear, fromMonth] = rangeFrom.slice(0, 7).split('-').map(Number);
+  const defaultStart = new Date(endYear, endMonth - 1 - 11, 1);
+  let startKey = `${defaultStart.getFullYear()}-${String(
+    defaultStart.getMonth() + 1
+  ).padStart(2, '0')}`;
 
-    endYear = toYear;
-    endMonth = toMonth;
-    monthsCount = Math.min(
-      Math.max((toYear - fromYear) * 12 + (toMonth - fromMonth) + 1, 1),
-      12
-    );
-  } else {
-    const latestKey = monthKeys[monthKeys.length - 1];
-    const [latestYear, latestMonth] = latestKey.split('-').map(Number);
+  // Начало периода не даёт показать месяцы раньше него, окно остаётся не больше 12 месяцев.
+  const fromKey = rangeFrom?.slice(0, 7);
 
-    endYear = latestYear;
-    endMonth = latestMonth;
+  if (fromKey && fromKey > startKey && fromKey <= endKey) {
+    startKey = fromKey;
   }
 
+  const [startYear, startMonth] = startKey.split('-').map(Number);
+  const monthsCount = (endYear - startYear) * 12 + (endMonth - startMonth) + 1;
   const series: MonthPoint[] = [];
 
-  for (let offset = monthsCount - 1; offset >= 0; offset -= 1) {
-    const date = new Date(endYear, endMonth - 1 - offset, 1);
+  for (let offset = 0; offset < monthsCount; offset += 1) {
+    const date = new Date(startYear, startMonth - 1 + offset, 1);
     const year = date.getFullYear();
     const monthIndex = date.getMonth();
     const key = `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
