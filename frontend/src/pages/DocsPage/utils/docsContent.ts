@@ -1,5 +1,6 @@
 import type { ElementType } from 'react';
 
+import { ROLES, type Role } from '@/utils/types/roles';
 import AdminPanelSettingsOutlined from '@mui/icons-material/AdminPanelSettingsOutlined';
 import HelpOutlineOutlined from '@mui/icons-material/HelpOutlineOutlined';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
@@ -33,7 +34,10 @@ export type DocsSection = {
   icon: ElementType;
   summary: string;
   keywords: string[];
-  adminOnly?: boolean;
+  /** Роли, которым доступен раздел. Не задан — раздел виден всем. */
+  roles?: readonly Role[];
+  /** Метка-подсказка рядом с заголовком раздела. */
+  badge?: string;
   blocks: DocsBlock[];
 };
 
@@ -504,7 +508,8 @@ export const DOCS_SECTIONS: DocsSection[] = [
     id: 'admin',
     title: 'Администрирование',
     icon: AdminPanelSettingsOutlined,
-    adminOnly: true,
+    roles: [ROLES.Author, ROLES.Admin],
+    badge: 'Для администратора',
     summary:
       'Пользователи, приглашения, роли и согласование — для администраторов.',
     keywords: [

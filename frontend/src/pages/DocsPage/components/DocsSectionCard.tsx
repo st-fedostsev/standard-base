@@ -74,9 +74,9 @@ export function DocsSectionCard({ section }: DocsSectionCardProps) {
               {section.title}
             </Typography>
 
-            {section.adminOnly && (
+            {section.badge && (
               <Chip
-                label='Для администратора'
+                label={section.badge}
                 size='small'
                 sx={{
                   height: 24,

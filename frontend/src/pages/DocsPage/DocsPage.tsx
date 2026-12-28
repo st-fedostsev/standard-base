@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { PageLayout } from '@/App/PageLayout';
 import { EmptyState } from '@/components/EmptyState';
 import { SearchInput } from '@/components/SearchInput';
+import { useCurrentRole } from '@/utils/hooks/useCurrentRole';
+import { hasAccess } from '@/utils/types/roles';
 import { DocsQuickStart } from '@/pages/DocsPage/components/DocsQuickStart';
 import { DocsSectionCard } from '@/pages/DocsPage/components/DocsSectionCard';
 import { DocsToc } from '@/pages/DocsPage/components/DocsToc';
@@ -18,24 +20,36 @@ const ACTIVE_SECTION_OFFSET = 140;
 
 /** Страница «Документация»: инструкции по работе с сервисом. */
 export function DocsPage() {
+  const role = useCurrentRole();
   const [query, setQuery] = useState('');
   const [activeId, setActiveId] = useState(DOCS_SECTIONS[0]?.id ?? '');
 
   const normalizedQuery = query.trim().toLowerCase();
 
+  const visibleSections = useMemo(
+    () => DOCS_SECTIONS.filter((section) => hasAccess(role, section.roles)),
+    [role]
+  );
+
+  const visibleQuickLinks = useMemo(() => {
+    const visibleIds = new Set(visibleSections.map((section) => section.id));
+
+    return DOCS_QUICK_LINKS.filter((link) => visibleIds.has(link.targetId));
+  }, [visibleSections]);
+
   const filteredSections = useMemo(() => {
     const terms = normalizedQuery.split(/\s+/).filter(Boolean);
 
     if (terms.length === 0) {
-      return DOCS_SECTIONS;
+      return visibleSections;
     }
 
-    return DOCS_SECTIONS.filter((section) => {
+    return visibleSections.filter((section) => {
       const searchText = getSectionSearchText(section);
 
       return terms.every((term) => searchText.includes(term));
     });
-  }, [normalizedQuery]);
+  }, [normalizedQuery, visibleSections]);
 
   useEffect(() => {
     const ids = filteredSections.map((section) => section.id);
@@ -134,7 +148,7 @@ export function DocsPage() {
       >
         {normalizedQuery === '' && (
           <DocsQuickStart
-            links={DOCS_QUICK_LINKS}
+            links={visibleQuickLinks}
             onNavigate={scrollToSection}
           />
         )}
