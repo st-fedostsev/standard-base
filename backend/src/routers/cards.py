@@ -8,6 +8,7 @@ from schemas.common import Message
 from auth.auth_handler import access_security, refresh_security
 from fastapi_jwt import JwtAuthorizationCredentials
 from datetime import timedelta, datetime, timezone
+from collections import Counter
 from decouple import config
 from typing import Optional, Annotated
 from pydantic import WithJsonSchema
@@ -107,6 +108,60 @@ async def create(
 
     return Message(msg='Данные сохранены')
 
+def _get_accessible_cards_query(session: Session, credentials: Optional[JwtAuthorizationCredentials]):
+    """Запрос карточек с учётом роли пользователя. None — пользователь из токена не найден."""
+    q = select(Card).where(and_(
+        Card.visibility == CardVisibility.public,
+        Card.status == CardStatus.published,
+    ))
+    if credentials is None:
+        return q
+
+    user_id = uuid.UUID(credentials['id'])
+    user = session.exec(select(User).where(User.id == user_id)).first()
+    if user is None:
+        return None
+
+    if user.role == UserRole.author:
+        return select(Card).where(and_(
+            or_(
+                Card.visibility == CardVisibility.public,
+                Card.visibility == CardVisibility.protected,
+                and_(Card.visibility == CardVisibility.private, Card.author_id == user.id),
+            ),
+            or_(
+                Card.status == CardStatus.published,
+                Card.author_id == user.id,
+            ),
+        ))
+    if user.role == UserRole.admin:
+        return select(Card)
+    if user.role == UserRole.auth_guest:
+        return select(Card).where(and_(
+            or_(
+                Card.visibility == CardVisibility.public,
+                Card.visibility == CardVisibility.protected,
+            ),
+            Card.status == CardStatus.published,
+        ))
+    return q
+
+
+def _author_display_name(author: Optional[User]) -> str:
+    if author is None:
+        return 'Неизвестно'
+    parts = [author.last_name, author.first_name, author.patronymic]
+    return ' '.join(part for part in parts if part) or 'Неизвестно'
+
+
+def _card_results(card: Card) -> list[tuple[str, float, float, bool]]:
+    return [
+        (card.result_title_1, card.result_old_1, card.result_new_1, card.is_positive_result_1),
+        (card.result_title_2, card.result_old_2, card.result_new_2, card.is_positive_result_2),
+        (card.result_title_3, card.result_old_3, card.result_new_3, card.is_positive_result_3),
+    ]
+
+
 @router.post(
     '/get_cards',
     summary='Получить карточки'
@@ -117,45 +172,10 @@ async def get_cards(
     session: Session = Depends(get_session), 
     credentials: JwtAuthorizationCredentials = Security(access_security)
 ):
-    q = select(Card).where(and_(
-        Card.visibility == CardVisibility.public,
-        Card.status == CardStatus.published,
-    ))
-    if credentials is not None:
-        user_id = uuid.UUID(credentials['id'])
-        user_q = select(User).where(User.id == user_id)
-        user = session.exec(user_q).first()
-        if user is None:
-            response.status_code = status.HTTP_403_FORBIDDEN
-            return Message(msg='Пользователь не найден')
-
-        if user.role == UserRole.author:
-            q = select(Card).where(and_(
-                or_(
-                    Card.visibility == CardVisibility.public,
-                    Card.visibility == CardVisibility.protected,
-                    and_(Card.visibility == CardVisibility.private, Card.author_id == user.id),
-                ),
-                or_(
-                    Card.status == CardStatus.published,
-                    Card.author_id == user.id,
-                ),
-            ))
-        elif user.role == UserRole.admin:
-            q = select(Card)
-        elif user.role == UserRole.auth_guest:
-            q = select(Card).where(and_(
-                or_(
-                    Card.visibility == CardVisibility.public,
-                    Card.visibility == CardVisibility.protected,
-                ),
-                Card.status == CardStatus.published,
-            ))
-        else:
-            q = select(Card).where(and_(
-                Card.visibility == CardVisibility.public,
-                Card.status == CardStatus.published,
-            ))
+    q = _get_accessible_cards_query(session, credentials)
+    if q is None:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Пользователь не найден')
 
     if card_get_data.created_from is not None:
         q = q.where(Card.created_at >= card_get_data.created_from)
@@ -232,6 +252,140 @@ async def get_cards(
         ))
 
     return CardGetResultWithCount(count=count, result=result)
+
+
+@router.post(
+    '/get_analytics',
+    summary='Получить итоги и эффекты по опубликованным карточкам'
+)
+async def get_analytics(
+    response: Response,
+    analytics_data: CardAnalyticsData,
+    session: Session = Depends(get_session),
+    credentials: JwtAuthorizationCredentials = Security(access_security)
+):
+    q = _get_accessible_cards_query(session, credentials)
+    if q is None:
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return Message(msg='Пользователь не найден')
+
+    q = q.where(Card.status == CardStatus.published)
+    if analytics_data.created_from is not None:
+        q = q.where(Card.created_at >= analytics_data.created_from)
+    if analytics_data.created_to is not None:
+        q = q.where(Card.created_at < analytics_data.created_to)
+    cards = session.exec(q).all()
+
+    category_ids = {card.category_id for card in cards}
+    author_ids = {card.author_id for card in cards}
+
+    categories_map = {}
+    if category_ids:
+        categories = session.exec(select(CardCategory).where(CardCategory.id.in_(category_ids))).all()
+        categories_map = {category.id: category for category in categories}
+
+    authors_map = {}
+    if author_ids:
+        authors = session.exec(select(User).where(User.id.in_(author_ids))).all()
+        authors_map = {author.id: author for author in authors}
+
+    category_counts = Counter()
+    industry_counts = Counter()
+    month_counts = Counter()
+    author_counts = Counter()
+    total_results = 0
+    improved_results = 0
+    growth_sum = 0.0
+    top_candidates = []
+
+    for card in cards:
+        category_counts[card.category_id] += 1
+        industry = (card.industry or '').strip()
+        if industry:
+            industry_counts[industry] += 1
+        if card.created_at is not None:
+            month_counts[card.created_at.strftime('%Y-%m')] += 1
+        if card.author_id in authors_map:
+            author_counts[card.author_id] += 1
+
+        best_result = None
+        for title, before, after, is_positive in _card_results(card):
+            if before is None or before <= 0:
+                continue
+            total_results += 1
+            if not is_positive:
+                continue
+            growth = abs(after - before) / before * 100
+            improved_results += 1
+            growth_sum += growth
+            if growth <= 0:
+                continue
+            if best_result is None or growth > best_result[0]:
+                best_result = (growth, title, before, after)
+
+        if best_result is not None:
+            top_candidates.append((best_result[0], card, best_result[1], best_result[2], best_result[3]))
+
+    top_candidates.sort(key=lambda item: (-item[0], item[1].title))
+    top_cards = [
+        AnalyticsTopCard(
+            id=card.id,
+            title=card.title,
+            category=categories_map[card.category_id].name if card.category_id in categories_map else None,
+            author=_author_display_name(authors_map.get(card.author_id)),
+            result_title=result_title,
+            before=before,
+            after=after,
+            effect_percent=round(effect, 1),
+        )
+        for effect, card, result_title, before, after in top_candidates[:5]
+    ]
+
+    categories_result = sorted(
+        [
+            AnalyticsCategory(
+                id=category_id,
+                name=categories_map[category_id].name if category_id in categories_map else 'Без категории',
+                count=count,
+            )
+            for category_id, count in category_counts.items()
+        ],
+        key=lambda item: (-item.count, item.name.lower()),
+    )
+    industries_result = [
+        AnalyticsNameCount(name=name, count=count)
+        for name, count in sorted(industry_counts.items(), key=lambda item: (-item[1], item[0].lower()))
+    ]
+    months_result = [
+        AnalyticsMonth(month=month, count=month_counts[month])
+        for month in sorted(month_counts)
+    ]
+    authors_result = sorted(
+        [
+            AnalyticsAuthor(
+                id=author_id,
+                name=_author_display_name(authors_map.get(author_id)),
+                count=count,
+            )
+            for author_id, count in author_counts.items()
+        ],
+        key=lambda item: (-item.count, item.name.lower()),
+    )
+
+    return CardAnalyticsResult(
+        total_cards=len(cards),
+        metrics=AnalyticsMetrics(
+            total_results=total_results,
+            improved_results=improved_results,
+            average_growth=round(growth_sum / improved_results, 1) if improved_results else 0.0,
+        ),
+        categories=categories_result,
+        industries=industries_result,
+        months=months_result,
+        authors=authors_result,
+        top_cards=top_cards,
+    )
+
 
 @router.post(
     '/export',
