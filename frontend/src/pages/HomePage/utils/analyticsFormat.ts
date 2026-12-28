@@ -1,8 +1,5 @@
 import type { AnalyticsMonth } from '@/utils/types/analytics';
 
-/** Период, за который считаются итоги на главной. */
-export type HomePeriod = 'all' | 'year';
-
 const MONTHS_SHORT = [
   'янв',
   'фев',
@@ -45,36 +42,48 @@ export type MonthPoint = {
   count: number;
 };
 
-/** Начало периода «12 месяцев» для серверного фильтра created_from. */
-export function getPeriodStart(period: HomePeriod): string | null {
-  if (period !== 'year') {
-    return null;
-  }
-
-  const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth() - 11, 1);
-
-  return start.toISOString();
-}
-
-/** Строит 12 месяцев до последнего месяца с данными, заполняя пропуски нулями. */
-export function buildMonthSeries(months: AnalyticsMonth[]): MonthPoint[] {
-  if (months.length === 0) {
-    return [];
-  }
-
+/**
+ * Строит месяцы для графика: в границах периода (не больше 12 месяцев) или 12
+ * месяцев до последнего месяца с данными, заполняя пропуски нулями.
+ */
+export function buildMonthSeries(
+  months: AnalyticsMonth[],
+  rangeFrom?: string,
+  rangeTo?: string
+): MonthPoint[] {
   const counts = new Map(months.map((item) => [item.month, item.count]));
-  const latestKey = [...counts.keys()].sort().at(-1);
+  const monthKeys = [...counts.keys()].sort();
 
-  if (!latestKey) {
+  if (monthKeys.length === 0) {
     return [];
   }
 
-  const [latestYear, latestMonth] = latestKey.split('-').map(Number);
+  let endYear: number;
+  let endMonth: number;
+  let monthsCount = 12;
+
+  if (rangeFrom && rangeTo) {
+    const [toYear, toMonth] = rangeTo.slice(0, 7).split('-').map(Number);
+    const [fromYear, fromMonth] = rangeFrom.slice(0, 7).split('-').map(Number);
+
+    endYear = toYear;
+    endMonth = toMonth;
+    monthsCount = Math.min(
+      Math.max((toYear - fromYear) * 12 + (toMonth - fromMonth) + 1, 1),
+      12
+    );
+  } else {
+    const latestKey = monthKeys[monthKeys.length - 1];
+    const [latestYear, latestMonth] = latestKey.split('-').map(Number);
+
+    endYear = latestYear;
+    endMonth = latestMonth;
+  }
+
   const series: MonthPoint[] = [];
 
-  for (let offset = 11; offset >= 0; offset -= 1) {
-    const date = new Date(latestYear, latestMonth - 1 - offset, 1);
+  for (let offset = monthsCount - 1; offset >= 0; offset -= 1) {
+    const date = new Date(endYear, endMonth - 1 - offset, 1);
     const year = date.getFullYear();
     const monthIndex = date.getMonth();
     const key = `${year}-${String(monthIndex + 1).padStart(2, '0')}`;

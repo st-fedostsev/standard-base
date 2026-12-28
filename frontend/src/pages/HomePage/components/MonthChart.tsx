@@ -8,11 +8,13 @@ import { Box, Tooltip, Typography } from '@mui/material';
 
 type MonthChartProps = {
   months: AnalyticsMonth[];
+  rangeFrom?: string;
+  rangeTo?: string;
 };
 
 /** Столбчатый график публикаций по месяцам без внешних библиотек. */
-export function MonthChart({ months }: MonthChartProps) {
-  const series = buildMonthSeries(months);
+export function MonthChart({ months, rangeFrom, rangeTo }: MonthChartProps) {
+  const series = buildMonthSeries(months, rangeFrom, rangeTo);
 
   if (series.length === 0) {
     return (

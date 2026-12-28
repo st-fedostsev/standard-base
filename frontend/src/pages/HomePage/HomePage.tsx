@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { PageLayout } from '@/App/PageLayout';
+import { DateRangeField } from '@/components/DateRangeField';
 import { EmptyState } from '@/components/EmptyState';
-import { useAuth } from '@/utils/hooks/useAuth';
-import { api } from '@/utils/api';
 import { BarList } from '@/pages/HomePage/components/BarList';
 import { KpiCards } from '@/pages/HomePage/components/KpiCards';
 import { MonthChart } from '@/pages/HomePage/components/MonthChart';
@@ -12,17 +11,24 @@ import { SectionCard } from '@/pages/HomePage/components/SectionCard';
 import { TopAuthors } from '@/pages/HomePage/components/TopAuthors';
 import { TopPractices } from '@/pages/HomePage/components/TopPractices';
 import {
-  getPeriodStart,
+  getDefaultCustomRange,
+  getHomePeriodRange,
+  isHomePeriod,
   type HomePeriod,
-} from '@/pages/HomePage/utils/analyticsFormat';
+} from '@/pages/HomePage/utils/homePeriod';
+import { api } from '@/utils/api';
+import { useAuth } from '@/utils/hooks/useAuth';
+import { isInvalidRange } from '@/utils/types/filters';
 import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
 import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
-import { Box, Button, ToggleButton, ToggleButtonGroup } from '@mui/material';
+import { Box, Button, MenuItem, TextField } from '@mui/material';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 const PERIOD_OPTIONS: { value: HomePeriod; label: string }[] = [
   { value: 'all', label: 'За всё время' },
-  { value: 'year', label: '12 месяцев' },
+  { value: 'year', label: `Этот год (${new Date().getFullYear()})` },
+  { value: 'last12', label: 'Последние 12 месяцев' },
+  { value: 'custom', label: 'Указать период…' },
 ];
 
 /** Главная страница: итоги и эффекты по опубликованным практикам. */
@@ -30,23 +36,37 @@ export function HomePage() {
   const navigate = useNavigate();
   const { isPending: isAuthPending } = useAuth();
   const [period, setPeriod] = useState<HomePeriod>('all');
+  const [customRange, setCustomRange] = useState(getDefaultCustomRange);
 
-  const periodStart = getPeriodStart(period);
+  const range = getHomePeriodRange(period, customRange);
+  const invalidRange = period === 'custom' && isInvalidRange(customRange);
 
   const analyticsQuery = useQuery({
-    queryKey: ['cards', 'analytics', period],
+    queryKey: [
+      'cards',
+      'analytics',
+      period,
+      range.createdFrom,
+      range.createdTo,
+    ],
     queryFn: ({ signal }) =>
       api.Cards.getAnalytics(
-        periodStart ? { created_from: periodStart } : {},
+        {
+          created_from: range.createdFrom,
+          created_to: range.createdTo,
+        },
         signal
       ),
-    enabled: !isAuthPending,
+    enabled: !isAuthPending && !invalidRange,
     placeholderData: keepPreviousData,
   });
 
   const data = analyticsQuery.data;
-  const isLoading = isAuthPending || analyticsQuery.isLoading;
+  const isLoading =
+    isAuthPending || (!invalidRange && analyticsQuery.isLoading);
+  const isError = invalidRange || analyticsQuery.isError;
   const isEmpty =
+    !invalidRange &&
     !isAuthPending &&
     !analyticsQuery.isLoading &&
     !analyticsQuery.isError &&
@@ -55,37 +75,75 @@ export function HomePage() {
 
   const goToBase = () => navigate('/base');
 
+  const handlePeriodChange = (value: string) => {
+    if (!isHomePeriod(value)) {
+      return;
+    }
+
+    if (
+      value === 'custom' &&
+      customRange.from === '' &&
+      customRange.to === ''
+    ) {
+      setCustomRange(getDefaultCustomRange());
+    }
+
+    setPeriod(value);
+  };
+
   return (
     <PageLayout
       title='Итоги и эффекты'
       subtitle='Что уже дала база стандартов и лучших практик'
       actions={
-        <ToggleButtonGroup
-          value={period}
-          exclusive
+        <TextField
+          select
           size='small'
-          aria-label='Период статистики'
-          onChange={(_, value) => {
-            if (value === 'all' || value === 'year') {
-              setPeriod(value);
-            }
+          label='Период'
+          value={period}
+          onChange={(event) => handlePeriodChange(event.target.value)}
+          sx={{
+            minWidth: 230,
+            '& .MuiOutlinedInput-root': { bgcolor: 'background.paper' },
           }}
         >
           {PERIOD_OPTIONS.map((option) => (
-            <ToggleButton key={option.value} value={option.value}>
+            <MenuItem key={option.value} value={option.value}>
               {option.label}
-            </ToggleButton>
+            </MenuItem>
           ))}
-        </ToggleButtonGroup>
+        </TextField>
+      }
+      filters={
+        period === 'custom' ? (
+          <Box sx={{ maxWidth: 440 }}>
+            <DateRangeField
+              value={customRange}
+              onChange={setCustomRange}
+              fromLabel='Начало периода'
+              toLabel='Конец периода'
+            />
+          </Box>
+        ) : undefined
       }
       isLoading={isLoading}
-      isError={analyticsQuery.isError}
-      errorTitle='Не удалось загрузить итоги'
-      errorDescription='Проверьте подключение к интернету и попробуйте ещё раз.'
-      onRetry={() => {
-        void analyticsQuery.refetch();
-      }}
-      isRetrying={analyticsQuery.isFetching}
+      isError={isError}
+      errorTitle={
+        invalidRange ? 'Проверьте период' : 'Не удалось загрузить итоги'
+      }
+      errorDescription={
+        invalidRange
+          ? 'Начало периода не может быть позже окончания.'
+          : 'Проверьте подключение к интернету и попробуйте ещё раз.'
+      }
+      onRetry={
+        invalidRange
+          ? undefined
+          : () => {
+              void analyticsQuery.refetch();
+            }
+      }
+      isRetrying={!invalidRange && analyticsQuery.isFetching}
       isEmpty={isEmpty}
       emptyState={
         <EmptyState
@@ -117,9 +175,13 @@ export function HomePage() {
 
           <SectionCard
             title='Динамика публикаций'
-            subtitle='За 12 месяцев до последней публикации'
+            subtitle='По месяцам выбранного периода'
           >
-            <MonthChart months={data.months} />
+            <MonthChart
+              months={data.months}
+              rangeFrom={range.chartFrom}
+              rangeTo={range.chartTo}
+            />
           </SectionCard>
 
           <Box
