@@ -25,7 +25,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
         '/cards/get',
         '/cards/categories',
         '/cards/get_cards',
-        '/cards/get_categories'
+        '/cards/get_categories',
+        '/cards/get_analytics'
     ]
 
     def __init__(self, app):

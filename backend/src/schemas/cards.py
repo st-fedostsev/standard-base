@@ -72,3 +72,49 @@ class CardImportResult(BaseModel):
 class GetCategoryData(BaseModel):
     limit: int
     offset: int
+
+class CardAnalyticsData(BaseModel):
+    created_from: Optional[datetime.datetime] = None
+    created_to: Optional[datetime.datetime] = None
+
+class AnalyticsMetrics(BaseModel):
+    total_results: int
+    improved_results: int
+    average_growth: float
+
+class AnalyticsCategory(BaseModel):
+    id: uuid.UUID
+    name: str
+    count: int
+
+class AnalyticsNameCount(BaseModel):
+    name: str
+    count: int
+
+class AnalyticsAuthor(BaseModel):
+    id: uuid.UUID
+    name: str
+    count: int
+
+class AnalyticsMonth(BaseModel):
+    month: str
+    count: int
+
+class AnalyticsTopCard(BaseModel):
+    id: uuid.UUID
+    title: str
+    category: Optional[str]
+    author: str
+    result_title: str
+    before: float
+    after: float
+    effect_percent: float
+
+class CardAnalyticsResult(BaseModel):
+    total_cards: int
+    metrics: AnalyticsMetrics
+    categories: list[AnalyticsCategory]
+    industries: list[AnalyticsNameCount]
+    months: list[AnalyticsMonth]
+    authors: list[AnalyticsAuthor]
+    top_cards: list[AnalyticsTopCard]

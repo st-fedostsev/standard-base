@@ -1,4 +1,8 @@
 import type {
+  CardAnalyticsResponse,
+  GetAnalyticsRequest,
+} from '@/utils/types/analytics';
+import type {
   CardCategory,
   CardListResponse,
   CardResponse,
@@ -41,6 +45,20 @@ export class CardsApi {
     const { data } = await this.http.post<CardCategory[]>(
       '/cards/get_categories',
       { limit: 100, offset: 0 },
+      { signal }
+    );
+
+    return data;
+  };
+
+  /** Сводка по опубликованным карточкам: KPI, графики, топ практик и авторов. */
+  getAnalytics = async (
+    payload: GetAnalyticsRequest,
+    signal?: AbortSignal
+  ): Promise<CardAnalyticsResponse> => {
+    const { data } = await this.http.post<CardAnalyticsResponse>(
+      '/cards/get_analytics',
+      payload,
       { signal }
     );
 
