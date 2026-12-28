@@ -196,7 +196,7 @@ export function HomePage() {
             </SectionCard>
           </Box>
 
-          <Box>
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
             <Button
               variant='contained'
               onClick={goToBase}
