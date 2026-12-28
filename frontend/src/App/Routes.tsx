@@ -9,6 +9,7 @@ import {
 import { AcceptInvitePage } from '@/pages/AuthPage/AcceptInvitePage';
 import { LoginPage } from '@/pages/AuthPage/LoginPage';
 import { RegisterPage } from '@/pages/AuthPage/RegisterPage';
+import { DocsPage } from '@/pages/DocsPage/DocsPage';
 import { GlobalRouterErrorPage } from '@/pages/ErrorPage/GlobalRouterErrorPage';
 import { ModerationPage } from '@/pages/ModerationPage/ModerationPage';
 import { ProfilePage } from '@/pages/ProfilePage/ProfilePage';
@@ -32,6 +33,7 @@ export const router = createBrowserRouter(
         <Route path='base' element={<CardsPage />} />
         <Route path='moderation' element={<ModerationPage />} />
         <Route path='users' element={<UsersPage />} />
+        <Route path='docs' element={<DocsPage />} />
         <Route path='profile' element={<ProfilePage />} />
       </Route>
     </Route>

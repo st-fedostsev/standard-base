@@ -47,8 +47,9 @@ export const NAV_ITEMS: NavItem[] = [
   {
     id: 'docs',
     label: 'Документация',
-    href: '#',
+    to: '/docs',
     icon: HelpOutlined,
+    roles: Object.values(ROLES),
   },
 ];
 
